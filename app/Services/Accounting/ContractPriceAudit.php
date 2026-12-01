@@ -57,7 +57,8 @@ class ContractPriceAudit
             . ' (đối chiếu giá hợp đồng các đơn này: tool kiem_tra_gia_hop_dong, pham_vi "trang_dang_loc")';
     }
 
-    private function describeFilter(array $f): string
+    /** Mô tả bộ lọc trang Công nợ (dùng cả cho nhật ký "Xem Công nợ — lọc: …") */
+    public static function describeFilter(array $f): string
     {
         $labels = ['unit_abbreviation' => 'đơn vị', 'unit_name' => 'tên đơn vị', 'ord_start_day' => 'ngày chụp', 'ord_cty_name' => 'công ty', 'order_id' => 'mã đơn',
             'status_id' => 'trạng thái', 'accountant_number' => 'số HĐ', 'accountant_month' => 'tháng', 'order_group' => 'nhóm đi chung', 'car_name' => 'xe',

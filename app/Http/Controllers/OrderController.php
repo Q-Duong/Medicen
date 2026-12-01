@@ -595,7 +595,7 @@ class OrderController extends Controller
 	 * Nhật ký xóa đơn: lưu lại toàn bộ thông tin chính của đơn (đơn vị, công ty, ngày, số ca, tiền, lịch xe, nhóm, hóa đơn…)
 	 * để còn tra lại sau khi đơn đã mất. SĐT / email không lưu.
 	 */
-	private function logOrderDeletion(int $orderId): void
+	private function logOrderDeletion(int $orderId, string $reason = ''): void
 	{
 		$o = Order::getOneOrder($orderId);
 		if (!$o) {
@@ -629,9 +629,13 @@ class OrderController extends Controller
 			'File danh sách' => $o->ord_list_file ?: null,
 			'Ghi chú' => $o->ord_note ? mb_strimwidth(\App\Services\Sales\SalesLogReader::maskContacts(trim((string) $o->ord_note)), 0, 300, '…') : null,
 		], fn ($v) => $v !== null && $v !== '');
+		if ($reason !== '') {
+			$info = ['Lý do xóa' => \App\Services\Sales\SalesLogReader::maskContacts($reason)] + $info;
+		}
 		$changes = array_map(fn ($v) => [$v, null], $info);
 		\App\Models\ActivityLog::record('don_hang', 'xoa',
-			'Xóa đơn #' . $orderId . ($unit ? ' (' . $unit . ')' : '') . ($o->ord_cty_name ? ' ' . mb_strimwidth((string) $o->ord_cty_name, 0, 60, '…') : '') . ($date ? ' · chụp ' . $date : ''),
+			'Xóa đơn #' . $orderId . ($unit ? ' (' . $unit . ')' : '') . ($o->ord_cty_name ? ' ' . mb_strimwidth((string) $o->ord_cty_name, 0, 60, '…') : '') . ($date ? ' · chụp ' . $date : '')
+				. ($reason !== '' ? ' — lý do: ' . mb_strimwidth(\App\Services\Sales\SalesLogReader::maskContacts($reason), 0, 120, '…') : ''),
 			null, $changes);
 	}
 
@@ -844,13 +848,18 @@ class OrderController extends Controller
 		}
 	}
 
-	public function destroy($order_id)
+	public function destroy(Request $request, $order_id)
 	{
 		$order = Order::findOrFail($order_id);
 		if ($order->isClosed()) {
 			return Redirect::route('order.index')->with('error', Order::closedMessage($order_id));
 		}
-		$this->logOrderDeletion((int) $order_id);
+		// Bắt buộc ghi lý do xóa (lưu vào nhật ký hoạt động)
+		$reason = trim((string) $request->input('reason'));
+		if (mb_strlen($reason) < 5) {
+			return Redirect()->back()->with('error', 'Xóa đơn #' . $order_id . ' cần ghi lý do (ít nhất 5 ký tự). Đơn chưa bị xóa.');
+		}
+		$this->logOrderDeletion((int) $order_id, mb_substr($reason, 0, 500));
 		app(\App\Services\OrderGroups::class)->leave($order);
 		$order->delete();
 		$customer = Customer::findOrFail($order->customer_id);

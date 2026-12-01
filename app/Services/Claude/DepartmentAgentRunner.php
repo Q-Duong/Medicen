@@ -259,7 +259,8 @@ class DepartmentAgentRunner
     private function runTool(DepartmentTools $tools, string $sessionId, string $toolUseId, string $name, array $input, ?User $user): array
     {
         try {
-            $result = $tools->call($name, $input, $user);
+            // Thay đổi dữ liệu do công cụ làm được ghi nhật ký, đánh dấu "(qua trợ lý AI)"
+            $result = \App\Models\ActivityLog::viaAssistant($name, fn () => $tools->call($name, $input, $user));
             $content = json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             $ok = true;
         } catch (\InvalidArgumentException $e) {

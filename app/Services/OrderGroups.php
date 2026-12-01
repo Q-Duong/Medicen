@@ -113,5 +113,7 @@ class OrderGroups
     private function history(int $orderId, string $text): void
     {
         HistoryEdit::create(['order_id' => $orderId, 'user_name' => Auth::user()?->email ?? 'system', 'history_action' => mb_substr($text, 0, 100)]);
+        // Ghi kèm vào dòng nhật ký hoạt động của thao tác (vd "Sửa đơn #3531 — đơn #3532: Vào nhóm đi chung YD2-081226")
+        app(\App\Services\Activity\ActivityRecorder::class)->note('đơn #' . $orderId . ': ' . $text);
     }
 }

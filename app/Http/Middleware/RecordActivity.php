@@ -56,6 +56,9 @@ class RecordActivity
                     }
                 } else {
                     $this->recordVisit($request, $response, $route, $user->id);
+                    if (isset(config('activity.detail_routes', [])[$route]) && $response->getStatusCode() === 200) {
+                        $this->recordDetail($request, $route, $user->id);
+                    }
                 }
             }
         } catch (Throwable $e) {
@@ -209,7 +212,7 @@ class RecordActivity
             $failure['messages']
         ))));
         $summary = $label . ($ids ? ' ' . implode(', ', $ids) : '')
-            . ' — KHÔNG ' . (($method === 'GET' || $method === 'HEAD') ? 'MỞ' : 'LƯU') . ' ĐƯỢC (' . $failure['kind'] . ')'
+            . ' — KHÔNG ' . (($method === 'GET' || $method === 'HEAD') ? 'MỞ' : ($this->verb($route, $method) === 'xoa' ? 'XÓA' : 'LƯU')) . ' ĐƯỢC (' . $failure['kind'] . ')'
             . ($msgs ? ': ' . implode('; ', array_slice($msgs, 0, 5)) : '');
         if (!Cache::add('activity:fail:' . $userId . ':' . md5($route . '|' . $summary), 1, 60)) {
             return;
@@ -329,12 +332,61 @@ class RecordActivity
         $param = trim((string) (is_scalar($request->input('param')) ? $request->input('param') : ''));
         $summary = config('activity.view_routes')[$route] . $when
             . ($param !== '' && $param !== 'all' ? ($route === 'schedules.results.search' ? ' — tìm: ' : ' — lọc: ') . mb_substr($param, 0, 80) : '');
+        // Bảng Công nợ: ghi bộ lọc đang xem (cuộn tải thêm trang thì không ghi lại)
+        if (str_starts_with($route, 'accountant') && str_ends_with($route, '.get')) {
+            $f = array_filter($request->except(['_token', 'page', 'per_page', 'sort', 'direction', 'current_count']),
+                fn ($v, $k) => $k === 'year' || ($v !== 'all' && $v !== null && $v !== '' && $v !== []), ARRAY_FILTER_USE_BOTH);
+            $desc = \App\Services\Accounting\ContractPriceAudit::describeFilter($f);
+            $summary = config('activity.view_routes')[$route] . ' — ' . ($desc !== '' ? 'lọc: ' . $desc : 'không lọc');
+        }
         $minutes = (int) config('activity.view_dedupe_minutes', 10);
         if (!Cache::add('activity:view:' . $userId . ':' . md5($summary), 1, $minutes * 60)) {
             return;
         }
         [$area] = self::area($route);
         ActivityRecorder::write(['area' => $area, 'action' => 'xem', 'route' => mb_substr($route, 0, 80), 'summary' => mb_substr($summary, 0, 500)]);
+    }
+
+    /** Trang chi tiết dữ liệu nhạy cảm: "Xem hợp đồng HĐ 12/2026 (BV Quốc Ánh)", "Xem đơn vị PK SKY" (config activity.detail_routes) */
+    private function recordDetail(Request $request, string $route, int $userId): void
+    {
+        if ($request->ajax() || $request->expectsJson()) {
+            return;
+        }
+        $names = [];
+        foreach ((array) $request->route()?->parameters() as $k => $v) {
+            $names[] = $this->subjectName($route, (string) $k, $v);
+        }
+        $tab = trim((string) (is_scalar($request->query('tab')) ? $request->query('tab') : ''));
+        $summary = config('activity.detail_routes')[$route] . ($names ? ' ' . implode(', ', array_filter($names)) : '') . ($tab !== '' ? ' — tab ' . mb_substr($tab, 0, 40) : '');
+        if (!Cache::add('activity:view:' . $userId . ':' . md5($summary), 1, (int) config('activity.view_dedupe_minutes', 10) * 60)) {
+            return;
+        }
+        [$area] = self::area($route);
+        ActivityRecorder::write(['area' => $area, 'action' => 'xem', 'route' => mb_substr($route, 0, 80), 'summary' => mb_substr($summary, 0, 500)]);
+    }
+
+    /** Tên dễ đọc của đối tượng trên đường dẫn (model đã bind hoặc mã) */
+    private function subjectName(string $route, string $key, $v): string
+    {
+        try {
+            if (is_object($v) && method_exists($v, 'getKey')) {
+                $label = collect([$v->contract_no ?? null, $v->title ?? null, $v->name ?? null, $v->code ?? null, $v->unit_abbreviation ?? null])->filter()->first();
+                $party = $v->party_a ?? $v->end_company ?? null;
+
+                return trim(($label ?: '#' . $v->getKey()) . ($party ? ' (' . mb_strimwidth((string) $party, 0, 50, '…') . ')' : ''));
+            }
+            if (!is_scalar($v) || $v === '') {
+                return '';
+            }
+            return match ($route) {
+                'unit.edit' => (string) (DB::table('units')->where('id', (int) $v)->value('unit_abbreviation') ?? '#' . $v),
+                'order.edit', 'accountant.order.update' => '#' . $v,
+                default => (string) $v,
+            };
+        } catch (Throwable) {
+            return is_scalar($v) ? (string) $v : '';
+        }
     }
 
     private function recordVisit(Request $request, Response $response, string $route, int $userId): void

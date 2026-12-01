@@ -37,6 +37,44 @@ class ActivityLog extends Model
 
     private static int $muted = 0;
 
+    /** Đang chạy công cụ của trợ lý AI (tên công cụ): mọi dòng ghi trong lúc này có thêm "(qua trợ lý AI)" */
+    private static ?string $assistantTool = null;
+
+    public static function assistantTool(): ?string
+    {
+        return self::$assistantTool;
+    }
+
+    /**
+     * Chạy công cụ trợ lý AI: thay đổi dữ liệu trong lúc chạy được ghi nhật ký (kể cả khi trang hỏi trợ lý là trang "chỉ đọc"),
+     * và đánh dấu "(qua trợ lý AI)" để phân biệt với người tự sửa.
+     */
+    public static function viaAssistant(string $tool, callable $fn): mixed
+    {
+        $recorder = app(\App\Services\Activity\ActivityRecorder::class);
+        $recorder->reset();
+        self::$assistantTool = $tool;
+        try {
+            return $fn();
+        } finally {
+            // Thay đổi model gom được mà công cụ chưa tự ghi nhật ký chi tiết: ghi một dòng chung
+            if ($recorder->hasItems() && !$recorder->hasExplicit()) {
+                $subjects = $recorder->subjects();
+                $actions = array_unique(array_column($subjects, 'action'));
+                $action = count($actions) === 1 ? $actions[0] : 'sua';
+                \App\Services\Activity\ActivityRecorder::write([
+                    'area' => 'tro_ly_ai',
+                    'action' => $action,
+                    'route' => mb_substr((string) request()?->route()?->getName(), 0, 80) ?: null,
+                    'summary' => mb_substr((self::ACTIONS[$action] ?? 'Thao tác') . ' ' . implode(', ', array_slice(array_keys($subjects), 0, 6)) . ' (qua trợ lý AI · ' . $tool . ')', 0, 500),
+                    'changes' => $recorder->changes() ?: null,
+                ]);
+            }
+            self::$assistantTool = null;
+            $recorder->reset();
+        }
+    }
+
     /** Lưu JSON giữ nguyên tiếng Việt để tìm kiếm LIKE được */
     protected function asJson($value)
     {
@@ -76,7 +114,7 @@ class ActivityLog extends Model
                 'action' => $action,
                 'subject_type' => $subject ? class_basename($subject) : null,
                 'subject_id' => $subject?->getKey(),
-                'summary' => mb_substr($summary, 0, 500),
+                'summary' => mb_substr($summary . (self::$assistantTool ? ' (qua trợ lý AI · ' . self::$assistantTool . ')' : ''), 0, 500),
                 'changes' => $changes ?: null,
                 'ip' => request()?->ip(),
             ]);

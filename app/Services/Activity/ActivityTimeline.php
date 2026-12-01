@@ -181,7 +181,7 @@ class ActivityTimeline
             $byEmail = $this->users->keyBy(fn ($u) => mb_strtolower((string) $u->email));
             DB::table('history_edits')->where('created_at', '>=', $from)
                 ->when($order, fn ($q) => $q->where('order_id', $order)->where('created_at', '<=', $to)
-                    ->where(fn ($q) => $q->where('created_at', '<', $sinceAt)->orWhereNotIn('history_action', ['Sửa đơn hàng', 'Thêm đơn hàng'])),
+                    ->where(fn ($q) => $q->where('created_at', '<', $sinceAt)->orWhere(fn ($q) => $q->where('history_action', '!=', 'Sửa đơn hàng')->where('history_action', 'not like', 'Thêm đơn hàng%'))),
                     fn ($q) => $q->where('created_at', $to->lt($sinceAt) ? '<=' : '<', $to->lt($sinceAt) ? $to : $sinceAt))
                 ->orderBy('created_at')
                 ->get(['order_id', 'user_name', 'history_action', 'created_at'])
@@ -267,6 +267,12 @@ class ActivityTimeline
         }
         if ($log->action === 'loi') {
             $out[] = 'Thao tác bị lỗi';
+        }
+        if ($ids = ActivityAlerts::invoicedMoneyEdit($log)) {
+            $out[] = 'Sửa tiền đơn đã xuất HĐ (#' . implode(', #', $ids) . ')';
+        }
+        if (str_contains((string) $log->summary, 'qua trợ lý AI')) {
+            $out[] = 'Qua trợ lý AI';
         }
         if ($log->action === 'dang_nhap' && $knownIps !== null && $log->ip && !in_array($log->ip, $knownIps, true)) {
             $out[] = 'Đăng nhập từ IP mới (' . $log->ip . ')';

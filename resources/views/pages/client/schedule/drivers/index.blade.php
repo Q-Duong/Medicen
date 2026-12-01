@@ -965,6 +965,10 @@
                             <span class="item-title">Giờ chụp: </span>
                             <span class="event-time"></span>
                         </p>
+                        <p class="event-item">
+                            <span class="item-title">Ghi chú: </span>
+                            <span class="event-order-note"></span>
+                        </p>
                         <p class="schedule-line"></p>
                         <p class="event-item">
                             <span class="item-title">Số Cas KTV chụp: </span>

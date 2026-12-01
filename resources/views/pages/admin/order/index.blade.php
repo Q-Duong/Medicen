@@ -215,7 +215,7 @@
                                         <a href="{{ route('order.edit', $order->id) }}" class="management-btn"><i
                                                 class="fa fa-pencil-square-o text-success text-active"></i>
                                         </a>
-                                        <form action="{{ route('order.destroy', $order->id) }}" method="POST" data-confirm="Bạn có chắc muốn xóa đơn hàng?" data-confirm-title="Xác nhận xóa" data-confirm-ok="Xóa" data-confirm-danger>
+                                        <form action="{{ route('order.destroy', $order->id) }}" method="POST" data-confirm="Xóa đơn #{{ $order->id }}? Ghi lý do xóa (lưu vào nhật ký hoạt động):" data-confirm-title="Xác nhận xóa đơn" data-reason="Vd: khách hủy lịch, lên đơn trùng…" data-confirm-ok="Xóa" data-confirm-danger>
                                             @method('delete')
                                             @csrf
                                             <button type="submit" class="management-btn button-submit"><i
@@ -237,7 +237,7 @@
                                             <a href="{{ route('order.edit', $order->id) }}" class="management-btn"><i
                                                     class="fa fa-pencil-square-o text-success text-active"></i>
                                             </a>
-                                            <form action="{{ route('order.destroy', $order->id) }}" method="POST" data-confirm="Bạn có chắc muốn xóa đơn hàng?" data-confirm-title="Xác nhận xóa" data-confirm-ok="Xóa" data-confirm-danger>
+                                            <form action="{{ route('order.destroy', $order->id) }}" method="POST" data-confirm="Xóa đơn #{{ $order->id }}? Ghi lý do xóa (lưu vào nhật ký hoạt động):" data-confirm-title="Xác nhận xóa đơn" data-reason="Vd: khách hủy lịch, lên đơn trùng…" data-confirm-ok="Xóa" data-confirm-danger>
                                                 @method('delete')
                                                 @csrf
                                                 <button type="submit" class="management-btn button-submit"><i

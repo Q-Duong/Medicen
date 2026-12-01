@@ -61,6 +61,8 @@ class ScheduleCancel
             'history_action' => mb_substr("{$text} ({$reason})", 0, 100),
         ]);
         Log::info('Hủy lịch xe của đơn', ['order' => $order->id, 'reason' => $reason, 'before' => $before, 'by' => Auth::id()]);
+        // Ghi kèm vào dòng nhật ký hoạt động của thao tác (vd "Sửa đơn #3531 — Hủy lịch Xe 2, TX …")
+        app(\App\Services\Activity\ActivityRecorder::class)->note('đơn #' . $order->id . ': ' . $text . ' (' . $reason . ')');
 
         return $before;
     }

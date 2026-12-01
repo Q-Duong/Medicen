@@ -6,8 +6,14 @@
  * Không ghi mật khẩu, nội dung câu hỏi trợ lý AI, số điện thoại (chỉ ghi "đã đổi").
  */
 return [
-    // Giữ nhật ký bao nhiêu tháng (php artisan activity:prune, chạy hằng tháng)
-    'keep_months' => 12,
+    // Giữ nhật ký bao nhiêu tháng trên web (php artisan activity:prune, chạy hằng tháng).
+    // Trước khi xóa, tháng cũ được xuất ra file Excel lưu ở storage/app/activity-archive và gửi mail cho alert_to.
+    'keep_months' => 24,
+
+    // Email báo việc đáng chú ý (php artisan activity:alerts): nhiều email cách nhau dấu phẩy, để trống thì không gửi.
+    // Báo ngay mỗi 5 phút: xóa đơn, sửa tiền lớn, sửa tiền đơn đã xuất hóa đơn, đăng nhập sai liên tiếp. Tổng hợp cuối ngày lúc alert_daily_at.
+    'alert_to' => array_values(array_filter(array_map('trim', explode(',', (string) env('ACTIVITY_ALERT_TO', ''))))),
+    'alert_daily_at' => env('ACTIVITY_ALERT_DAILY_AT', '19:30'),
 
     // Mở lại cùng một trang trong bấy nhiêu giây thì không ghi thêm lượt
     'visit_dedupe_seconds' => 120,
@@ -108,6 +114,16 @@ return [
         'schedules.drivers.select' => 'Xem lịch tài xế', 'schedules.drivers.select_driver' => 'Xem lịch tài xế',
         'schedules.sales.select' => 'Xem lịch Sales', 'schedules.sales.select_driver' => 'Xem lịch Sales', 'schedules.sales.select_technician' => 'Xem lịch Sales',
         'schedules.results.select' => 'Xem lịch Kết quả', 'schedules.results.get' => 'Xem lịch Kết quả', 'schedules.results.search' => 'Tìm lịch Kết quả',
+        // Dữ liệu nhạy cảm: tải bảng Công nợ theo bộ lọc ("Xem Công nợ — lọc: đơn vị: PK SKY; tháng: 11")
+        'accountant.get' => 'Xem Công nợ', 'accountant_sales.get' => 'Xem Công nợ (Sales)', 'accountant_result.get' => 'Xem Công nợ (Kết quả)',
+    ],
+
+    // Trang chi tiết dữ liệu nhạy cảm (GET): ghi "đã xem" kèm đối tượng (hợp đồng nào, đơn vị nào…), trùng trong view_dedupe_minutes thì bỏ
+    'detail_routes' => [
+        'contracts.edit' => 'Xem hợp đồng', 'ct.edit' => 'Xem công nợ CT', 'unit.edit' => 'Xem đơn vị', 'order.view' => 'Xem đơn',
+        'profit.show' => 'Xem phiếu lợi nhuận', 'accountant.order.update' => 'Xem thông tin báo cáo đơn',
+        'finance.index' => 'Xem Phân tích tài chính', 'vcb.index' => 'Xem Sổ VCB chú Lộc', 'accounting.index' => 'Xem Dữ liệu kế toán',
+        'ct.index' => 'Xem Công nợ CT', 'contracts.index' => 'Xem danh sách hợp đồng', 'director.index' => 'Xem Tổng quan điều hành',
     ],
     'view_dedupe_minutes' => 10,
 

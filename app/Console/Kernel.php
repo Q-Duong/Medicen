@@ -15,8 +15,12 @@ class Kernel extends ConsoleKernel
         // $schedule->command('inspire')->hourly();
         $schedule->command('reports:remind')->dailyAt('10:00');
         $schedule->command('assistant:prune')->dailyAt('02:00');
-        // Nhật ký hoạt động: giữ 12 tháng
+        // Nhật ký hoạt động: lưu trữ tháng cũ ra Excel (gửi mail) rồi xóa, giữ trên web config('activity.keep_months') tháng
+        $schedule->command('activity:archive')->monthlyOn(1, '02:00')->withoutOverlapping(60);
         $schedule->command('activity:prune')->monthlyOn(1, '02:30');
+        // Nhật ký hoạt động: báo ngay việc nặng (mỗi 5 phút) + tổng hợp việc đáng chú ý cuối ngày (người nhận ACTIVITY_ALERT_TO)
+        $schedule->command('activity:alerts')->everyFiveMinutes()->withoutOverlapping(10);
+        $schedule->command('activity:alerts --daily')->dailyAt(config('activity.alert_daily_at', '19:30'))->withoutOverlapping(30);
         // Nhắc người xếp lịch: đơn sắp chạy chưa xếp xe, giữ chỗ chưa lên đơn
         $schedule->command('schedule:remind')->dailyAt(config('schedule.remind_at', '16:00'));
         // Tài chính: cảnh báo sớm sáng thứ Hai, báo cáo CFO tự động ngày 3 hằng tháng (người nhận: config/finance.php)
