@@ -579,40 +579,24 @@
 }
 
 
-.force-date-format {
-    position: relative;
-    color: white; /* Trick: Chỉnh màu chữ trùng màu nền hoặc trong suốt */
+/* Ô ngày dd/mm/yyyy (ô chữ, không phụ thuộc ngôn ngữ trình duyệt): biểu tượng lịch ở mép phải, bấm để chọn ngày */
+.acc-date {
+    padding-right: 24px !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%2364748b'%3E%3Cpath d='M4 0a.5.5 0 0 1 .5.5V1h7V.5a.5.5 0 0 1 1 0V1H14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2h1.5V.5A.5.5 0 0 1 4 0zM1 5v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V5H1z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 6px center;
+    background-size: 13px 13px;
 }
-
-/* 2. Ẩn text mặc định của Chrome/Edge/Cốc Cốc */
-.force-date-format::-webkit-datetime-edit {
-    color: transparent; 
-}
-.force-date-format::-webkit-datetime-edit-fields-wrapper {
-    background: transparent;
-}
-
-/* 3. Tạo lớp chữ giả hiển thị dd/mm/yyyy */
-.force-date-format::before {
-    content: attr(data-date); /* Lấy nội dung từ attribute data-date */
-    position: absolute;
-    top: 50%;
-    left: 10px; /* Căn chỉnh lề trái */
-    transform: translateY(-50%);
-    color: #666; /* Màu chữ đen bình thường */
-    pointer-events: none; /* Quan trọng: Cho phép click xuyên qua để mở lịch */
-    font-family: inherit;
-    font-size: inherit;
-    display: block;
-    width: 80%; /* Giới hạn chiều rộng để không đè lên icon lịch */
-    background-color: #fff; /* Nền trắng che chữ gốc bên dưới (nếu có) */
-}
-
-/* 4. Giữ icon lịch luôn hiện */
-.force-date-format::-webkit-calendar-picker-indicator {
-    opacity: 1;
-    z-index: 10;
-    cursor: pointer;
+.acc-date:not(:disabled) { cursor: text; }
+.acc-date:disabled { background-image: none; padding-right: 6px !important; }
+.acc-date-picker {
+    position: fixed;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+    border: 0;
+    padding: 0;
+    z-index: -1;
 }
 /* Cột "Nhóm": mã nhóm đơn đi chung (cùng chuyến xe) */
 .acc-group-cell {

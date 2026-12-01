@@ -315,8 +315,13 @@ class DispatchController extends Controller
 
                     if (!$editing) {
                         // Đơn phụ thu giữ "Đã cập nhật số ca thực tế" (2), xem Order::booted
-                        Order::whereKey($order->id)->update(['schedule_status' => 1,
-                            'status_id' => DB::raw('CASE WHEN order_surcharge = 1 THEN 2 ELSE 1 END')]);
+                        // Lưu qua model để nhật ký hoạt động ghi được Trạng thái cũ → mới
+                        $o = Order::find($order->id);
+                        if ($o) {
+                            $o->schedule_status = 1;
+                            $o->status_id = (int) $o->order_surcharge === 1 ? 2 : 1;
+                            $o->save();
+                        }
                     }
 
                     return $car;
@@ -509,12 +514,12 @@ class DispatchController extends Controller
         $old = "{$order->ord_start_day}" . ($order->ord_end_day && $order->ord_end_day !== $order->ord_start_day ? " - {$order->ord_end_day}" : '') . " ({$order->ord_session})";
         $new = $target['start'] . ($target['end'] !== $target['start'] ? " - {$target['end']}" : '') . " ({$target['session']})";
         $detailId = DB::table('orders')->where('id', $order->id)->value('order_detail_id');
-        DB::table('order_details')->where('id', $detailId)->update([
+        // Lưu qua model để nhật ký hoạt động ghi được Ngày chụp / Buổi cũ → mới
+        \App\Models\OrderDetail::whereKey($detailId)->first()?->fill([
             'ord_start_day' => $target['start'],
             'ord_end_day' => $target['end'],
             'ord_session' => $target['session'],
-            'updated_at' => now(),
-        ]);
+        ])->save();
         HistoryEdit::create([
             'order_id' => $order->id,
             'user_name' => Auth::user()->name,

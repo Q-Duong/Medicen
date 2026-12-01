@@ -21,7 +21,7 @@ class ActivityTimeline
 {
     public const TYPES = [
         'xoa' => 'Xóa dữ liệu', 'sua_tien' => 'Sửa tiền', 'them' => 'Thêm', 'sua' => 'Sửa', 'tai_ve' => 'Tải / xuất file', 'dang_nhap' => 'Đăng nhập / đăng xuất',
-        'bat_thuong' => 'Chỉ việc đáng chú ý',
+        'loi' => 'Chỉ thao tác bị lỗi', 'bat_thuong' => 'Chỉ việc đáng chú ý',
     ];
 
     /** Nhãn thay đổi liên quan tới tiền (để nêu "sửa tiền lớn") */
@@ -143,7 +143,8 @@ class ActivityTimeline
                 'luc' => $log->created_at->format('d/m H:i'),
                 'trang' => $areaLabel,
                 'viec' => $log->summary,
-                'thay_doi' => array_slice($lines, 0, 10) ?: null,
+                // Xóa đơn: giữ đủ thông tin đơn đã xóa
+                'thay_doi' => array_slice($lines, 0, $log->action === 'xoa' ? 25 : 10) ?: null,
                 'ip' => $log->area === 'dang_nhap' ? $log->ip : null,
                 'thiet_bi' => $log->area === 'dang_nhap' ? $this->device((string) $log->user_agent) : null,
                 'chu_y' => $flags ?: null,
@@ -264,6 +265,9 @@ class ActivityTimeline
         if ($log->action === 'dang_nhap_sai') {
             $out[] = 'Đăng nhập sai';
         }
+        if ($log->action === 'loi') {
+            $out[] = 'Thao tác bị lỗi';
+        }
         if ($log->action === 'dang_nhap' && $knownIps !== null && $log->ip && !in_array($log->ip, $knownIps, true)) {
             $out[] = 'Đăng nhập từ IP mới (' . $log->ip . ')';
         }
@@ -293,6 +297,7 @@ class ActivityTimeline
             'them' => $log->action === 'them',
             'sua' => $log->action === 'sua',
             'tai_ve' => $log->action === 'tai_ve',
+            'loi' => $log->action === 'loi',
             'dang_nhap' => $log->area === 'dang_nhap',
             'sua_tien' => collect((array) $log->changes)->keys()->contains(fn ($k) => in_array(trim(preg_replace('/^.*· /u', '', (string) $k)), self::MONEY, true)),
             'bat_thuong' => (bool) $flags,

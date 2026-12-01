@@ -22,7 +22,7 @@ class OrderClientRequestForm extends FormRequest
     public function rules(): array
     {
         if ($this->isMethod('post')) {
-            return [
+            return \App\Support\OrderFieldLimits::merge([
                 'customer_name' => 'required',
                 'customer_phone' => 'required',
                 'customer_address' => 'required',
@@ -30,11 +30,12 @@ class OrderClientRequestForm extends FormRequest
                 'ord_start_day' => 'required',
                 'ord_time' => 'required',
                 'order_quantity' => 'required',
-            ];
+            ]);
         } elseif ($this->isMethod('put') || $this->isMethod('patch')) {
-            return [
+            return \App\Support\OrderFieldLimits::merge([
                 'customer_name' => 'required',
-                'customer_phone' => ['required', 'regex:/^0\d{9}$/', 'numeric'],
+                // SĐT Việt Nam: 0 + 9 số, hoặc +84 + 9 số
+                'customer_phone' => ['required', 'regex:/^(0\d{9}|\+84\d{9})$/'],
                 'customer_address' => 'required',
                 'ord_cty_name' => 'required',
                 'ord_start_day' => 'required',
@@ -43,14 +44,14 @@ class OrderClientRequestForm extends FormRequest
                 'ord_deliver_results' => 'required',
                 'order_quantity' => 'required',
                 'order_price' => 'required',
-            ];
+            ]);
         }
         return [];
     }
 
     public function messages(): array
     {
-        return [
+        return \App\Support\OrderFieldLimits::messages() + [
             'customer_name.required' => 'Vui lòng điền họ và tên',
             'customer_phone.required' => 'Vui lòng điền số điện thoại',
             'customer_phone.regex' => 'Vui lòng kiểm tra lại số điện thoại',

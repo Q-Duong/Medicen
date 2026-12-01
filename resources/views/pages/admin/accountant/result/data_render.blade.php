@@ -43,9 +43,9 @@
         </td>
 
         <td>
-            <input type="date" name="accountant_date"
-                class="textbox-accountant  width-accountant-day accountant_date input-accountant force-date-format"
-                value="{{ $accountant->accountant_date }}" disabled>
+            <input type="text" inputmode="numeric" placeholder="dd/mm/yyyy" maxlength="10" name="accountant_date"
+                class="textbox-accountant  width-accountant-day accountant_date input-accountant acc-date"
+                value="{{ smartFormatDate($accountant->accountant_date) }}" disabled>
         </td>
 
         <td>
@@ -126,9 +126,9 @@
         </td>
 
         <td>
-            <input type="date" name="accountant_discount_day"
-                class="textbox-accountant  width-accountant-day accountant_discount_day input-accountant force-date-format"
-                value="{{ $accountant->accountant_discount_day }}" disabled>
+            <input type="text" inputmode="numeric" placeholder="dd/mm/yyyy" maxlength="10" name="accountant_discount_day"
+                class="textbox-accountant  width-accountant-day accountant_discount_day input-accountant acc-date"
+                value="{{ smartFormatDate($accountant->accountant_discount_day) }}" disabled>
         </td>
 
         <td>
@@ -142,9 +142,9 @@
         </td>
 
         <td>
-            <input type="date" name="accountant_doctor_date_payment"
-                class="textbox-accountant  width-accountant-day accountant_doctor_date_payment input-accountant force-date-format"
-                value="{{ $accountant->accountant_doctor_date_payment }}" disabled>
+            <input type="text" inputmode="numeric" placeholder="dd/mm/yyyy" maxlength="10" name="accountant_doctor_date_payment"
+                class="textbox-accountant  width-accountant-day accountant_doctor_date_payment input-accountant acc-date"
+                value="{{ smartFormatDate($accountant->accountant_doctor_date_payment) }}" disabled>
         </td>
 
         <td>

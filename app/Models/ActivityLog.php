@@ -29,7 +29,7 @@ class ActivityLog extends Model
     ];
 
     public const ACTIONS = ['them' => 'Thêm', 'sua' => 'Sửa', 'xoa' => 'Xóa', 'tai_len' => 'Tải lên', 'nhap' => 'Nhập file', 'tai_ve' => 'Tải / xuất file',
-        'thao_tac' => 'Thao tác', 'xem' => 'Xem', 'dang_nhap' => 'Đăng nhập', 'dang_xuat' => 'Đăng xuất', 'dang_nhap_sai' => 'Đăng nhập sai'];
+        'thao_tac' => 'Thao tác', 'xem' => 'Xem', 'dang_nhap' => 'Đăng nhập', 'dang_xuat' => 'Đăng xuất', 'dang_nhap_sai' => 'Đăng nhập sai', 'loi' => 'Thao tác bị lỗi'];
 
     protected $fillable = ['user_id', 'user_name', 'area', 'action', 'route', 'subject_type', 'subject_id', 'summary', 'changes', 'ip', 'user_agent'];
 
@@ -112,7 +112,14 @@ class ActivityLog extends Model
         // getAttribute: trong model, $this->changes là thuộc tính nội bộ của Eloquent (các cột vừa đổi), không phải cột changes
         foreach ((array) $this->getAttribute('changes') as $field => $pair) {
             [$old, $new] = array_pad((array) $pair, 2, null);
-            $lines[] = $field . ': ' . self::show($old) . ' → ' . self::show($new);
+            // Thao tác lỗi: chỉ có giá trị đã nhập (không có "cũ → mới")
+            $action = $this->getAttribute('action');
+            $lines[] = match (true) {
+                $action === 'loi' => $field . ': ' . self::show($new),
+                // Xóa: chỉ nêu giá trị lúc xóa (không "→ (trống)")
+                $action === 'xoa' && ($new === null || $new === '') => $field . ': ' . self::show($old),
+                default => $field . ': ' . self::show($old) . ' → ' . self::show($new),
+            };
         }
 
         return $lines;

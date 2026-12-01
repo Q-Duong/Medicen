@@ -360,7 +360,8 @@ class AccountantTools implements DepartmentTools
                 'description' => 'CHỈ ADMIN / SUBADMIN. Nhân viên đã làm gì trên web Medicen theo DÒNG THỜI GIAN: mỗi ngày vào lúc mấy giờ, thao tác cuối lúc mấy giờ, '
                     . 'thời gian hoạt động, đăng nhập (IP, thiết bị), trang đã mở, từng thao tác (giờ, trang, việc, thay đổi số cũ → số mới) ở mọi trang (đơn hàng, '
                     . 'lịch xe, kết quả, công nợ, báo cáo thu chi, hợp đồng, đơn vị, nhân sự, tài khoản…), tải / xuất file, số câu hỏi trợ lý AI, và mục dang_chu_y '
-                    . '(xóa dữ liệu, sửa tiền lớn, làm ngoài giờ, đăng nhập sai, IP mới). Lọc theo người, trang, loại việc (vd chỉ xóa, chỉ sửa tiền). '
+                    . '(xóa dữ liệu, sửa tiền lớn, làm ngoài giờ, đăng nhập sai, IP mới, thao tác bị lỗi). Thao tác bị lỗi (không lưu được: dữ liệu sai, '
+                    . 'không có quyền, hết phiên, lỗi hệ thống) cũng được ghi kèm lỗi gì và các ô người đó đã nhập. Lọc theo người, trang, loại việc (vd chỉ xóa, chỉ sửa tiền). '
                     . 'SubAdmin không xem được hoạt động của tài khoản Admin.',
                 'input_schema' => [
                     'type' => 'object',
@@ -371,7 +372,7 @@ class AccountantTools implements DepartmentTools
                         'trang' => ['type' => 'string', 'description' => 'Lọc theo trang, vd "Đơn hàng", "Công nợ", "Xếp lịch xe", "Hợp đồng", "Đăng nhập" (tùy chọn)'],
                         'ma_don' => ['type' => 'integer', 'description' => 'Chỉ lịch sử của một đơn hàng (ai đã thêm / sửa / xếp lịch / cập nhật tiền đơn này) — bỏ qua giới hạn ngày'],
                         'loai' => ['type' => 'string', 'enum' => array_keys(\App\Services\Activity\ActivityTimeline::TYPES),
-                            'description' => 'xoa = chỉ việc xóa; sua_tien = chỉ sửa tiền; them / sua; tai_ve = tải / xuất file; dang_nhap; bat_thuong = chỉ việc đáng chú ý'],
+                            'description' => 'xoa = chỉ việc xóa; sua_tien = chỉ sửa tiền; them / sua; tai_ve = tải / xuất file; dang_nhap; loi = chỉ thao tác bị lỗi; bat_thuong = chỉ việc đáng chú ý'],
                     ],
                     'additionalProperties' => false,
                 ],

@@ -319,7 +319,7 @@ function filterByCardStatus(status) {
 // Form sửa đơn: đơn đã xếp lịch xe mà đổi ngày / buổi chụp thì hỏi xác nhận (lịch xe sẽ bị hủy)
 // ==========================================================================
 
-// Đơn đã xếp lịch: đổi ngày / buổi chụp thì hỏi xác nhận vì lịch xe sẽ bị hủy
+// Khung "Đơn này đã được xếp lịch": tô cảnh báo khi đổi ngày / buổi (popup xác nhận ở khối "Cảnh báo khi bấm Lưu" bên dưới)
 (function () {
     const form = document.getElementById('order-edit-form');
     if (!form || !form.dataset.scheduled) return;
@@ -330,23 +330,197 @@ function filterByCardStatus(status) {
     const mark = () => note && note.classList.toggle('is-changed', changed());
     date.addEventListener('change', mark);
     session.addEventListener('change', mark);
-    const dm = d => d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '';
-    form.addEventListener('submit', async e => {
-        if (!changed() || form.dataset.confirmedReschedule) return;
-        // Nhớ nút đã bấm (name="complete" = 0 / 1) để gửi lại đúng nút sau khi xác nhận
+})();
+
+// ==========================================================================
+// Cảnh báo khi bấm Lưu (form Thêm / Sửa / Sao chép đơn): gom mọi điểm cần chú ý vào MỘT popup, chỉ hỏi xác nhận, không chặn.
+//  - Sửa đơn: đổi ngày / buổi chụp (luôn hỏi, đã xếp xe hay chưa), đổi đơn vị, sửa tiền khi đã xuất hóa đơn,
+//    số ca đổi từ 30% trở lên, bật / tắt đơn phụ thu.
+//  - Thêm / sao chép đơn: ngày đã qua, Chủ nhật, đã có đơn cùng đơn vị cùng ngày (có thể tạo trùng).
+// ==========================================================================
+(function () {
+    const form = document.querySelector('form.order-form[data-guard]');
+    if (!form) return;
+    let guard = {};
+    try { guard = JSON.parse(form.dataset.guard || '{}'); } catch (e) { return; }
+    const QTY_PCT = 30;
+    const WD = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+    const el = (n) => form.querySelector('[name="' + n + '"]');
+    const val = (n) => { const x = el(n); return x ? String(x.value ?? '').trim() : ''; };
+    const text = (n) => { const x = el(n); return x && x.tagName === 'SELECT' ? (x.options[x.selectedIndex]?.text || '').trim() : val(n); };
+    const num = (v) => { const d = String(v || '').replace(/\D/g, ''); return d === '' ? 0 : parseInt(d, 10); };
+    const fmt = (n) => Number(n || 0).toLocaleString('vi-VN');
+    const parse = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
+    const dm = (s) => { const d = parse(s); return d ? WD[d.getDay()] + ' ' + s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '(trống)'; };
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+
+    // Hình thức in phim / phiếu (ô chọn dạng radio): giá trị + chữ hiển thị
+    const PRINT = { ord_doctor_read: 'Bác sĩ đọc phim', ord_film: 'In phim', ord_form: 'Hình thức in phim', ord_print: 'In phiếu',
+        ord_form_print: 'Mẫu phiếu', ord_print_result: 'In kết quả', ord_film_sheet: 'Phim & phiếu', order_warning: 'Cảnh báo đơn hàng' };
+    const radioLabel = (n, v) => {
+        const r = [...form.querySelectorAll('input[type=radio][name="' + n + '"]')].find((x) => x.value === String(v ?? ''));
+        const l = r && r.id ? form.querySelector('label[for="' + r.id + '"]') : null;
+        const t = l ? l.textContent.trim() : String(v ?? '');
+        return t === '' ? 'Trống' : t;
+    };
+    const radioVal = (n) => { const r = form.querySelector('input[type=radio][name="' + n + '"]:checked'); return r ? r.value : null; };
+    const MONEY = { order_cost: 'Đơn giá', order_price: 'Thành tiền', order_all_in_one: 'Trọn gói', order_vat: 'VAT', order_percent_discount: '% chiết khấu' };
+    const snapshot = () => ({
+        date: val('ord_start_day'), session: val('ord_session') || 'Cả ngày',
+        unit: val('unit_id'), unitText: text('unit_id'),
+        qty: num(val('order_quantity')), surcharge: val('order_surcharge'), surchargeText: text('order_surcharge'),
+        money: Object.fromEntries(Object.keys(MONEY).map((k) => [k, { v: val(k), t: text(k) }])),
+        print: Object.fromEntries(Object.keys(PRINT).map((k) => [k, radioVal(k)])),
+    });
+    const old = snapshot();
+    // Sửa đơn: ngày / buổi / đơn vị / số ca / phụ thu lấy theo số đang lưu trong database
+    if (guard.old) {
+        // Giá trị in ấn đang lưu: chỉ dùng khi có trong các lựa chọn của form (dữ liệu cũ lạ thì theo form, tránh báo đổi nhầm)
+        const dbPrint = Object.fromEntries(Object.entries(guard.old.print || {}).filter(([k, v]) =>
+            form.querySelector('input[type=radio][name="' + k + '"][value="' + String(v).replace(/"/g, '\\"') + '"]')));
+        Object.assign(old, guard.old, { print: Object.assign({}, old.print, dbPrint) });
+        const u = el('unit_id');
+        const opt = u && [...u.options].find((o) => o.value === String(guard.old.unit));
+        if (opt) old.unitText = opt.text.trim();
+        const sc = el('order_surcharge');
+        const so = sc && [...sc.options].find((o) => o.value === String(guard.old.surcharge));
+        if (so) old.surchargeText = so.text.trim();
+    }
+
+    // Ngày mới: đã qua / Chủ nhật
+    function dayNotes(date) {
+        const d = parse(date), out = [];
+        if (!d) return out;
+        if (d < today) out.push('Ngày chụp đã qua (hôm nay ' + dm(today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0')) + ').');
+        if (d.getDay() === 0) out.push('Ngày chụp là Chủ nhật.');
+        return out;
+    }
+
+    function editWarnings() {
+        const now = snapshot(), items = [];
+        let danger = false;
+        const inv = guard.invoice ? 'Đơn đã xuất hóa đơn số ' + guard.invoice + (guard.invoiceDate ? ' (ngày ' + guard.invoiceDate + ')' : '') : '';
+
+        // 1. Đổi ngày / buổi chụp
+        if (now.date !== old.date || now.session !== old.session) {
+            const sub = [];
+            if (guard.scheduled) {
+                sub.push('Lịch xe hiện tại (' + guard.scheduleText + ') sẽ bị HỦY, đơn chuyển về "Chưa lên lịch" để xếp lại.');
+                danger = true;
+            } else if (guard.shot) {
+                sub.push('Đơn đã chụp xong: vẫn giữ lịch xe và chấm công, nhưng ngày trên đơn sẽ khác ngày đã chụp thật.');
+            } else {
+                sub.push('Đơn chưa xếp xe: nhớ báo bên xếp lịch theo ngày mới.');
+            }
+            if (now.date !== old.date) {
+                if (guard.group) sub.push('Đơn đang đi chung nhóm ' + guard.group + ': đổi ngày thì rời nhóm này (chọn lại ở mục Đi chung nếu cần).');
+                if (now.date.slice(0, 7) !== old.date.slice(0, 7) && now.date) {
+                    sub.push('Đổi sang tháng ' + now.date.slice(5, 7) + '/' + now.date.slice(0, 4) + ': doanh thu và công nợ của đơn chuyển sang tháng mới.'
+                        + (inv ? ' ' + inv + ', cần báo kế toán.' : ''));
+                }
+                sub.push(...dayNotes(now.date));
+                sub.push('Hạn trả kết quả sẽ được tính lại theo ngày mới.');
+            }
+            items.push({ head: 'Ngày chụp: ' + dm(old.date) + ' (' + old.session + ') → ' + dm(now.date) + ' (' + now.session + ')', sub });
+        }
+
+        // 2. Đổi đơn vị
+        if (now.unit !== old.unit) {
+            const sub = ['Giá theo hợp đồng của đơn vị mới có thể khác: kiểm tra lại Đơn giá / Thành tiền.'];
+            if (guard.group) sub.push('Đơn đang đi chung nhóm ' + guard.group + ': đổi đơn vị thì rời nhóm này.');
+            if (inv) sub.push(inv + ' mang tên đơn vị cũ, cần báo kế toán.');
+            items.push({ head: 'Đơn vị: ' + old.unitText + ' → ' + now.unitText, sub });
+        }
+
+        // 3. Sửa tiền khi đã xuất hóa đơn
+        if (inv) {
+            const ch = Object.keys(MONEY).filter((k) => {
+                const a = old.money[k].v, b = now.money[k].v;
+                return /^order_(cost|price)$/.test(k) ? num(a) !== num(b) : a !== b;
+            }).map((k) => MONEY[k] + ': ' + (/^order_(cost|price)$/.test(k) ? fmt(num(old.money[k].v)) + ' → ' + fmt(num(now.money[k].v)) : (old.money[k].t || '(trống)') + ' → ' + (now.money[k].t || '(trống)')));
+            if (ch.length) items.push({ head: inv + ' nhưng tiền đang bị sửa:', sub: ch.concat(['Hóa đơn đã xuất đang ghi số cũ, cần báo kế toán điều chỉnh.']) });
+        }
+
+        // 4. Số ca đổi nhiều
+        if (old.qty > 0 && now.qty !== old.qty && Math.abs(now.qty - old.qty) / old.qty * 100 >= QTY_PCT) {
+            const pct = Math.round(Math.abs(now.qty - old.qty) / old.qty * 100);
+            items.push({ head: 'Số ca: ' + fmt(old.qty) + ' → ' + fmt(now.qty) + ' (' + (now.qty > old.qty ? 'tăng ' : 'giảm ') + pct + '%)',
+                sub: ['Bậc giá theo hợp đồng có thể đổi: kiểm tra lại Đơn giá / Thành tiền.'] });
+        }
+
+        // 5. Đổi hình thức in phim / phiếu, bác sĩ đọc, cảnh báo đơn
+        const printCh = Object.keys(PRINT).filter((k) => now.print[k] !== null && old.print[k] !== null && String(now.print[k]) !== String(old.print[k]));
+        if (printCh.length) {
+            const sub = printCh.map((k) => PRINT[k] + ': ' + radioLabel(k, old.print[k]) + ' → ' + radioLabel(k, now.print[k]));
+            const d = parse(now.date || old.date);
+            const ref = parse(guard.today) || today;
+            const days = d ? Math.round((d - ref) / 86400000) : null;
+            const soon = days !== null && days >= 0 && days <= 1;
+            if (guard.scheduled || guard.shot) {
+                sub.push((soon ? 'GẤP — ngày chụp là ' + (days === 0 ? 'hôm nay' : 'ngày mai') + '. ' : '')
+                    + 'Đơn đã xếp xe: KTV đã chuẩn bị phim / phiếu theo thông tin cũ, cần báo KTV và bộ phận Kết quả.');
+            } else if (soon) {
+                sub.push('GẤP — ngày chụp là ' + (days === 0 ? 'hôm nay' : 'ngày mai') + ': xe có thể đã chuẩn bị đồ, cần báo bên xếp lịch, KTV và bộ phận Kết quả.');
+            }
+            if (inv && printCh.some((k) => k === 'ord_film' || k === 'ord_form')) {
+                sub.push(inv + ': phim in ảnh hưởng tiền phim tính cho khách, cần báo kế toán.');
+            }
+            items.push({ head: 'Hình thức in phim / phiếu thay đổi:', sub });
+        }
+
+        // 6. Bật / tắt đơn phụ thu
+        if (now.surcharge !== old.surcharge) {
+            items.push({ head: 'Đơn phụ thu: ' + (old.surchargeText || old.surcharge) + ' → ' + (now.surchargeText || now.surcharge),
+                sub: [now.surcharge === '1'
+                    ? 'Đơn phụ thu không qua bộ phận Kết quả: đơn chuyển sang "Đã cập nhật số ca thực tế" và không hiện trên lịch Kết quả.'
+                    : 'Đơn sẽ qua bộ phận Kết quả như đơn thường (Kết quả cập nhật số ca thực tế).'] });
+        }
+
+        return { items, danger, title: items.length && (now.date !== old.date || now.session !== old.session) ? 'Đổi ngày chụp' : 'Kiểm tra trước khi lưu' };
+    }
+
+    async function createWarnings() {
+        const items = [];
+        const date = val('ord_start_day'), unit = val('unit_id');
+        const notes = dayNotes(date);
+        if (notes.length) items.push({ head: 'Ngày chụp ' + dm(date), sub: notes });
+        if (guard.candidates && unit && parse(date)) {
+            try {
+                const q = new URLSearchParams({ unit_id: unit, date });
+                const res = await fetch(guard.candidates + '?' + q.toString(), { headers: { Accept: 'application/json' } });
+                const list = res.ok ? await res.json() : [];
+                const ticked = new Set([...form.querySelectorAll('input[name="group_with[]"]:checked')].map((x) => String(x.value)));
+                const same = (Array.isArray(list) ? list : []).filter((o) => !ticked.has(String(o.id)));
+                if (same.length) {
+                    items.push({ head: 'Đã có ' + same.length + ' đơn của ' + text('unit_id') + ' cùng ngày ' + dm(date) + ':',
+                        sub: same.slice(0, 6).map((o) => '#' + o.id + (o.company ? ' ' + o.company : '') + ' (' + o.session + ', ' + fmt(o.quantity) + ' ca'
+                            + (o.car ? ', ' + o.car : '') + (o.group_code ? ', nhóm ' + o.group_code : '') + ')')
+                            .concat(['Có thể đang tạo trùng đơn. Nếu các đơn đi chung xe, tích chúng ở mục Đi chung.']) });
+                }
+            } catch (e) { /* không kiểm tra được thì bỏ qua */ }
+        }
+        return { items, danger: false, title: 'Kiểm tra trước khi lưu' };
+    }
+
+    let confirmed = false;
+    form.addEventListener('submit', async (e) => {
+        if (confirmed) return;
         const submitter = e.submitter;
         e.preventDefault();
         e.stopImmediatePropagation();
-        const ok = await uiConfirm(
-            'Ngày chụp: ' + dm(form.dataset.oldDate) + ' (' + form.dataset.oldSession + ') → ' + dm(date.value) + ' (' + (session.value || 'Cả ngày') + ').\n'
-            + 'Lịch xe hiện tại (' + form.dataset.scheduleText + ') sẽ bị hủy, đơn chuyển về "Chưa lên lịch" để Kỹ thuật xếp lại.',
-            { title: 'Đổi ngày sẽ hủy lịch xe', ok: 'Đổi ngày và hủy lịch', danger: true });
-        if (!ok) return;
-        form.dataset.confirmedReschedule = '1';
+        const w = guard.mode === 'edit' ? editWarnings() : await createWarnings();
+        if (w.items.length) {
+            const msg = w.items.map((it) => '• ' + it.head + (it.sub.length ? '\n' + it.sub.map((x) => '   – ' + x).join('\n') : '')).join('\n\n');
+            const ok = window.uiConfirm
+                ? await window.uiConfirm(msg, { title: w.title, ok: w.danger ? 'Vẫn lưu và hủy lịch xe' : 'Vẫn lưu', cancel: 'Quay lại sửa',
+                    variant: w.danger ? 'danger' : 'warn', icon: 'fas fa-exclamation-triangle', wide: true })
+                : window.confirm(w.title + '\n\n' + msg);
+            if (!ok) return;
+        }
+        confirmed = true;
         if (submitter && form.requestSubmit) {
             form.requestSubmit(submitter);
         } else {
-            // Trình duyệt cũ: thêm giá trị của nút vào form trước khi gửi
             if (submitter && submitter.name) {
                 const h = document.createElement('input');
                 h.type = 'hidden'; h.name = submitter.name; h.value = submitter.value;

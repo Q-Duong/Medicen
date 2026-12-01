@@ -1,6 +1,7 @@
 @extends('layouts.default_auth')
 @section('title', 'Sửa công nợ - Medicen')
 @section('admin_content')
+    @include('pages.admin.order._limits')
     <div class="row">
         <div class="col-lg-12">
             <section class="panel">

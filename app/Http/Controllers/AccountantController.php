@@ -554,8 +554,10 @@ class AccountantController extends Controller
 			// Chỉ chặn ô có chữ cái, hoặc trông như MỘT ngày nhưng không có thật (vd 32/13/2026).
 			// Cách ghi gộp nhiều lần thanh toán đang dùng (vd "2025-04-05+25", "20+21/11/2025") vẫn cho lưu.
 			$looksSingleDate = preg_match('/^\d{1,2}\/\d{1,2}\/\d{4}$|^\d{4}-\d{2}-\d{2}$/', $raw);
+			// Ngày HĐ, Ngày trích CK, Ngày TT bác sĩ: chỉ một ngày đầy đủ (ô Ngày TT vẫn cho ghi gộp)
+			$singleOnly = in_array($column, ['accountant_date', 'accountant_discount_day', 'accountant_doctor_date_payment'], true);
 			if (in_array($column, $dateFields) && $raw !== ''
-				&& (preg_match('/\p{L}/u', $raw) || ($looksSingleDate && !RowCalculator::parseDate($raw)))) {
+				&& (preg_match('/\p{L}/u', $raw) || ($looksSingleDate && !RowCalculator::parseDate($raw)) || ($singleOnly && !$looksSingleDate))) {
 				return [
 					'success' => false,
 					'message' => 'Ngày "' . $raw . '" ở đơn #' . $accountant->order_id . ' không đúng định dạng ngày/tháng/năm (vd 05/11/2026), chưa lưu.',
@@ -910,6 +912,7 @@ class AccountantController extends Controller
 		if ($msg = Order::closedMessage($order_id)) {
 			return Redirect::route('order.index')->with('error', $msg);
 		}
+		$request->validate(\App\Support\OrderFieldLimits::rules(['accountant_distance']), \App\Support\OrderFieldLimits::messages());
 		$order = Order::findOrFail($order_id);
 		$orderDetail = OrderDetail::findOrFail($order->order_detail_id);
 		$carKTV = CarKTV::firstWhere('order_id', $order_id);

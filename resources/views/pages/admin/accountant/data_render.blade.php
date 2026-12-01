@@ -60,9 +60,9 @@
         </td>
 
         <td>
-            <input autocomplete="off" type="date" name="accountant_date"
-                class="textbox-accountant  width-accountant-day accountant_date input-accountant force-date-format"
-                value="{{ $accountant->accountant_date }}" {{ $isLocked ? 'disabled' : '' }}>
+            <input autocomplete="off" type="text" inputmode="numeric" placeholder="dd/mm/yyyy" maxlength="10" name="accountant_date"
+                class="textbox-accountant  width-accountant-day accountant_date input-accountant acc-date"
+                value="{{ smartFormatDate($accountant->accountant_date) }}" {{ $isLocked ? 'disabled' : '' }}>
         </td>
 
         <td>
@@ -152,9 +152,9 @@
         </td>
 
         <td>
-            <input autocomplete="off" type="date" name="accountant_discount_day"
-                class="textbox-accountant  width-accountant-day accountant_discount_day input-accountant force-date-format"
-                value="{{ $accountant->accountant_discount_day }}" {{ $isLocked ? 'disabled' : '' }}>
+            <input autocomplete="off" type="text" inputmode="numeric" placeholder="dd/mm/yyyy" maxlength="10" name="accountant_discount_day"
+                class="textbox-accountant  width-accountant-day accountant_discount_day input-accountant acc-date"
+                value="{{ smartFormatDate($accountant->accountant_discount_day) }}" {{ $isLocked ? 'disabled' : '' }}>
         </td>
 
         <td>
@@ -168,9 +168,9 @@
         </td>
 
         <td>
-            <input autocomplete="off" type="date" name="accountant_doctor_date_payment"
-                class="textbox-accountant  width-accountant-day accountant_doctor_date_payment input-accountant force-date-format"
-                value="{{ $accountant->accountant_doctor_date_payment }}" {{ $isLocked ? 'disabled' : '' }}>
+            <input autocomplete="off" type="text" inputmode="numeric" placeholder="dd/mm/yyyy" maxlength="10" name="accountant_doctor_date_payment"
+                class="textbox-accountant  width-accountant-day accountant_doctor_date_payment input-accountant acc-date"
+                value="{{ smartFormatDate($accountant->accountant_doctor_date_payment) }}" {{ $isLocked ? 'disabled' : '' }}>
         </td>
 
         <td>

@@ -27,6 +27,12 @@
     .uidlg__btn--ok:hover { background: #3a3835; }
     .uidlg--danger .uidlg__btn--ok { border-color: #b3261e; background: #b3261e; }
     .uidlg--danger .uidlg__btn--ok:hover { background: #8f1f18; }
+    /* Cảnh báo cần xác nhận (vd đổi ngày chụp): màu cam */
+    .uidlg--warn .uidlg__icon { background: #fdf0d9; color: #a35a00; }
+    .uidlg--warn .uidlg__btn--ok { border-color: #c26a00; background: #c26a00; }
+    .uidlg--warn .uidlg__btn--ok:hover { background: #9c5500; }
+    .uidlg--warn .uidlg__msg, .uidlg--wide .uidlg__msg { max-height: 60vh; overflow-y: auto; }
+    .uidlg--warn .uidlg__box, .uidlg--wide .uidlg__box { max-width: 540px; }
     @media (max-width: 480px) {
         .uidlg { align-items: flex-end; padding: 12px; }
         .uidlg__box { border-radius: 18px; padding: 20px 18px 16px; }
@@ -38,11 +44,11 @@
         if (window.uiConfirm) return;
         const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-        function open({ title, message, ok, cancel, variant, icon }) {
+        function open({ title, message, ok, cancel, variant, icon, wide }) {
             return new Promise(resolve => {
                 const prev = document.activeElement;
                 const el = document.createElement('div');
-                el.className = 'uidlg uidlg--' + variant;
+                el.className = 'uidlg uidlg--' + variant + (wide ? ' uidlg--wide' : '');
                 el.setAttribute('role', cancel ? 'alertdialog' : 'dialog');
                 el.setAttribute('aria-modal', 'true');
                 el.innerHTML = '<div class="uidlg__box"><div class="uidlg__head"><div class="uidlg__icon"><i class="' + icon + '"></i></div><div>'
@@ -82,7 +88,7 @@
 
         window.uiConfirm = (message, o = {}) => open({
             title: o.title || 'Xác nhận', message, ok: o.ok || 'Đồng ý', cancel: o.cancel || 'Hủy',
-            variant: o.danger ? 'danger' : 'confirm', icon: o.danger ? 'far fa-trash-alt' : 'far fa-question-circle',
+            variant: o.variant || (o.danger ? 'danger' : 'confirm'), icon: o.icon || (o.danger ? 'far fa-trash-alt' : 'far fa-question-circle'), wide: !!o.wide,
         });
         window.uiAlert = (message, o = {}) => open({
             title: o.title || (o.type === 'info' ? 'Thông báo' : 'Có lỗi'), message, ok: o.ok || 'Đã hiểu', cancel: null,

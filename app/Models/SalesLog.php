@@ -62,6 +62,6 @@ class SalesLog extends Model
 
     public function activityFields(): array
     {
-        return ['customer' => 'Khách', 'unit_id' => 'Đơn vị', 'kind' => 'Loại', 'summary' => 'Tóm tắt', 'happened_on' => 'Ngày'];
+        return ['customer' => 'Khách', 'unit_id' => 'Đơn vị', 'kind' => 'Loại', 'summary' => 'Tóm tắt', 'happened_on' => 'Ngày', 'important' => 'Quan trọng'];
     }
 }

@@ -1413,10 +1413,15 @@ $(document).ready(function () {
     $(document).on(
         "input change",
         ".input-accountant, .calc-inputs, .selectbox-accountant",
-        function () {
+        function (e) {
             const row = $(this).closest("tr");
             if (row.hasClass("row-locked")) {
                 return false;
+            }
+            // Ô ngày (dd/mm/yyyy): đợi gõ xong (rời ô / Enter) mới kiểm tra và lưu, không lưu ngày gõ dở
+            if ($(this).hasClass("acc-date")) {
+                if (e.type === "input") return;
+                if (!accDateCommit($(this))) return false;
             }
             applyCellEdit($(this));
             saveRowToServer(row);
@@ -1476,6 +1481,70 @@ $(document).ready(function () {
     window.accRowValues = rowValues;
     window.accEnqueueMany = enqueueMany;
     window.accIsSaving = () => $(".tbody-content").hasClass("acc-locked");
+
+    // ---------- Ô ngày dd/mm/yyyy (Ngày HĐ, Ngày trích CK, Ngày TT bác sĩ) ----------
+    // Ô chữ thay cho ô ngày của trình duyệt: luôn hiện ngày/tháng/năm, không phụ thuộc ngôn ngữ máy.
+    // Gõ "5/3/2026", "05-03-2026", "05032026" hay "2026-03-05" đều thành 05/03/2026. Bấm biểu tượng lịch ở mép phải để chọn ngày.
+    window.accParseDate = function (v) {
+        v = String(v || "").trim();
+        if (v === "") return "";
+        let m, y, mo, d;
+        if ((m = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) [y, mo, d] = [+m[1], +m[2], +m[3]];
+        else if ((m = v.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/))) [d, mo, y] = [+m[1], +m[2], +m[3]];
+        else if ((m = v.match(/^(\d{2})(\d{2})(\d{4})$/))) [d, mo, y] = [+m[1], +m[2], +m[3]];
+        else return null;
+        const dt = new Date(y, mo - 1, d);
+        if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
+        return String(d).padStart(2, "0") + "/" + String(mo).padStart(2, "0") + "/" + y;
+    };
+    function accDateCommit(el) {
+        const parsed = window.accParseDate(el.val());
+        if (parsed === null) {
+            const bad = el.val();
+            el.val(el.data("accDatePrev") ?? "");
+            el.closest("td").addClass("acc-cell-bad");
+            setTimeout(() => el.closest("td").removeClass("acc-cell-bad"), 3000);
+            window.accToast && window.accToast('Ngày "' + bad + '" không đúng ngày/tháng/năm (vd 05/11/2026), chưa lưu.', "warn");
+            return false;
+        }
+        el.val(parsed);
+        el.data("accDatePrev", parsed);
+        return true;
+    }
+    $(document).on("focusin", ".acc-date", function () {
+        $(this).data("accDatePrev", $(this).val());
+    });
+    $(document).on("keydown", ".acc-date", function (e) {
+        if (e.key === "Enter") $(this).trigger("change");
+    });
+    // Biểu tượng lịch: bấm vào mép phải của ô mở bảng chọn ngày của trình duyệt (ô ngày ẩn đặt đúng chỗ ô)
+    const accPicker = $('<input type="date" tabindex="-1" aria-hidden="true" class="acc-date-picker">').appendTo("body");
+    let accPickerTarget = null;
+    $(document).on("click", ".acc-date", function (e) {
+        const el = $(this);
+        if (el.prop("disabled") || el.closest("tr").hasClass("row-locked")) return;
+        const r = this.getBoundingClientRect();
+        if (e.clientX < r.right - 24) return;
+        accPickerTarget = el;
+        const cur = window.accParseDate(el.val());
+        accPicker.val(cur ? cur.split("/").reverse().join("-") : "");
+        accPicker.css({ left: r.left + "px", top: r.bottom + "px", width: r.width + "px" });
+        try {
+            accPicker[0].showPicker();
+        } catch (err) {
+            accPicker[0].focus();
+            accPicker[0].click();
+        }
+    });
+    accPicker.on("change", function () {
+        if (!accPickerTarget) return;
+        const el = accPickerTarget;
+        accPickerTarget = null;
+        const v = accPicker.val();
+        el.trigger("focusin");
+        el.val(v ? v.split("-").reverse().join("/") : "");
+        el.trigger("change");
+    });
 
     // Nút hoàn thành (chốt đơn): không làm lại được, nên
     // - chặn khi dòng còn số chưa lưu xong (đang chờ lưu, đang nằm trong hàng đợi, đang lưu, lưu lỗi) hoặc bảng đang lưu:
@@ -1756,6 +1825,25 @@ function restoreFilterState() {
         }
     }
 }
+
+// Ô ngày (Ngày HĐ, Ngày trích CK, Ngày TT bác sĩ) hiện ngày bằng lớp chữ nền trắng (data-date).
+// Mọi lần gán giá trị bằng code (kéo điền, dán, Ctrl+Z, số máy chủ trả về…) đều cập nhật lớp này,
+// nếu không lớp trắng cũ che mất ngày mới nên nhìn như chưa lưu.
+(function () {
+    const prev = $.valHooks.date;
+    $.valHooks.date = {
+        set: function (el, val) {
+            if (prev && prev.set && prev.set(el, val) !== undefined) {
+                // hook cũ đã gán
+            } else {
+                el.value = val == null ? "" : val;
+            }
+            if ($(el).hasClass("force-date-format")) updateDateDisplay(el);
+            return true;
+        },
+    };
+    if (prev && prev.get) $.valHooks.date.get = prev.get;
+})();
 
 // Hàm lấy value của 1 dòng (Row) để update
 function getValuesRow(order_id) {
@@ -2226,6 +2314,10 @@ function successMsg(msg) {
             else if (/^-?\d+([.,]\d+)?$/.test(t)) n = Math.round(parseFloat(t.replace(",", ".")));
             else return { ok: false };
             return { ok: true, value: typeof formatCurrency === "function" ? formatCurrency(n) : String(n) };
+        }
+        if (el.hasClass("acc-date")) {
+            const p = window.accParseDate(v);
+            return p === null ? { ok: false } : { ok: true, value: p };
         }
         if (el.is("input[type=date]")) {
             if (v === "") return { ok: true, value: "" };

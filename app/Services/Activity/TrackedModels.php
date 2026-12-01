@@ -33,6 +33,7 @@ class TrackedModels
                     'ord_start_day' => 'Ngày chụp', 'ord_session' => 'Buổi', 'ord_time' => 'Giờ chụp', 'ord_cty_name' => 'Tên Cty', 'ord_select' => 'Dịch vụ',
                     'ord_doctor_read' => 'Bác sĩ đọc', 'ord_film' => 'In phim', 'ord_form' => 'Mẫu in', 'ord_print' => 'In phiếu', 'ord_note' => 'Ghi chú',
                     'ord_deliver_results' => 'Trả kết quả', 'ord_email' => 'Email nhận kết quả', 'ord_list_file' => 'File danh sách',
+                    'ord_end_day' => 'Ngày kết thúc', 'ord_total_file_name' => 'File kết quả tổng',
                 ],
                 'sensitive' => ['ord_email'],
             ],
@@ -94,6 +95,10 @@ class TrackedModels
             \App\Models\ExcelUpload::class => [
                 'subject' => fn (Model $m) => 'Danh sách Excel #' . $m->getKey(),
                 'fields' => ['trang_thai' => 'Trạng thái', 'ly_do_tu_choi' => 'Lý do từ chối', 'order_id' => 'Đơn', 'ten_file' => 'File'],
+            ],
+            \App\Models\SalesFollowup::class => [
+                'subject' => fn (Model $m) => 'Việc cần nhắc "' . mb_strimwidth((string) $m->title, 0, 50, '…') . '"',
+                'fields' => ['title' => 'Việc', 'due_on' => 'Hạn', 'customer' => 'Khách', 'done_at' => 'Đã xong lúc'],
             ],
             \App\Models\ProfitReport::class => [
                 'subject' => fn (Model $m) => 'Phiếu lợi nhuận #' . $m->getKey(),

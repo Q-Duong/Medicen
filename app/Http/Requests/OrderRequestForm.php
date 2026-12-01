@@ -22,7 +22,7 @@ class OrderRequestForm extends FormRequest
     public function rules(): array
     {
         if ($this->isMethod('post')) {
-            return [
+            return \App\Support\OrderFieldLimits::merge([
                 'customer_name' => 'required',
                 'customer_phone' => 'required',
                 'customer_address' => 'required',
@@ -33,11 +33,12 @@ class OrderRequestForm extends FormRequest
                 'ord_deliver_results' => 'required',
                 'order_quantity' => 'required',
                 'order_price' => 'required',
-            ];
+            ]);
         } elseif ($this->isMethod('put') || $this->isMethod('patch')) {
-            return [
+            return \App\Support\OrderFieldLimits::merge([
                 'customer_name' => 'required',
-                'customer_phone' => ['required', 'regex:/^0\d{9}$/', 'numeric'],
+                // SĐT Việt Nam: 0 + 9 số, hoặc +84 + 9 số
+                'customer_phone' => ['required', 'regex:/^(0\d{9}|\+84\d{9})$/'],
                 'customer_address' => 'required',
                 'ord_cty_name' => 'required',
                 'ord_start_day' => 'required',
@@ -46,14 +47,30 @@ class OrderRequestForm extends FormRequest
                 'ord_deliver_results' => 'required',
                 'order_quantity' => 'required',
                 'order_price' => 'required',
-            ];
+            ]);
         }
         return [];
     }
 
+    /** Tên file danh sách nối vào một cột 255 ký tự (sửa đơn: tính cả file đã có) */
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($v) {
+            $old = ['', ''];
+            if ($this->isMethod('patch') || $this->isMethod('put')) {
+                $d = \Illuminate\Support\Facades\DB::table('orders')->join('order_details', 'order_details.id', '=', 'orders.order_detail_id')
+                    ->where('orders.id', (int) $this->route('id'))->first(['ord_list_file', 'ord_list_file_path']);
+                $old = [(string) ($d->ord_list_file ?? ''), (string) ($d->ord_list_file_path ?? '')];
+            }
+            if ($msg = \App\Support\OrderFieldLimits::listFileError((array) $this->input('ord_list_file', []), ...$old)) {
+                $v->errors()->add('ord_list_file', $msg);
+            }
+        });
+    }
+
     public function messages(): array
     {
-        return [
+        return \App\Support\OrderFieldLimits::messages() + [
             'customer_name.required' => 'Vui lòng điền họ và tên',
             'customer_phone.required' => 'Vui lòng điền số điện thoại',
             'customer_phone.regex' => 'Vui lòng kiểm tra lại số điện thoại',

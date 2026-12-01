@@ -7,6 +7,7 @@
         as="style" />
 @endpush
 @section('admin_content')
+    @include('pages.admin.order._limits')
     <div class="row">
         <div class="col-lg-12">
             @include('pages.admin.order._import_notice')
@@ -20,7 +21,7 @@
                 </header>
                 <div class="panel-body">
                     <div class="position-center">
-                        <form role="form" class="order-form" data-customer-url="{{ route('order.customer_suggestions') }}" action="{{ route('order.store') }}" method="post"
+                        <form role="form" class="order-form" data-customer-url="{{ route('order.customer_suggestions') }}" data-guard="{{ json_encode(['mode' => 'create', 'candidates' => route('order.group_candidates')], JSON_UNESCAPED_SLASHES) }}" action="{{ route('order.store') }}" method="post"
                             enctype="multipart/form-data">
                             @csrf
                             @if (old('excel_upload_id'))

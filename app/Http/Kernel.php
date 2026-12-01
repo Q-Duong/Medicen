@@ -34,12 +34,12 @@ class Kernel extends HttpKernel
             \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
             \Illuminate\Session\Middleware\StartSession::class,
             \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+            // Nhật ký hoạt động: mọi thao tác thay đổi dữ liệu, thao tác lỗi (kể cả hết phiên 419), tải file, lượt mở trang (config/activity.php)
+            \App\Http\Middleware\RecordActivity::class,
             \App\Http\Middleware\VerifyCsrfToken::class,
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
             // SubAdmin loại Admin chỉ vào các route trong config('access.subadmin_routes')
             \App\Http\Middleware\SubAdminScope::class,
-            // Nhật ký hoạt động: mọi thao tác thay đổi dữ liệu, tải file, lượt mở trang (config/activity.php)
-            \App\Http\Middleware\RecordActivity::class,
         ],
 
         'api' => [

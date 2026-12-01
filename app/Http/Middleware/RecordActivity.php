@@ -3,6 +3,9 @@
 namespace App\Http\Middleware;
 
 use App\Services\Activity\ActivityRecorder;
+use App\Services\Activity\TrackedModels;
+use App\Services\Sales\SalesLogReader;
+use App\Support\OrderFieldLimits;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -15,6 +18,7 @@ use Throwable;
 
 /**
  * Nhật ký hoạt động cho mọi trang (config/activity.php):
+ *  - Thao tác bị lỗi (dữ liệu sai, không có quyền, hết phiên, lỗi hệ thống, controller báo thất bại) → một dòng 'loi': lỗi gì + các ô đã nhập.
  *  - POST / PUT / PATCH / DELETE thành công → một dòng activity_logs: trang, việc, đối tượng, các thay đổi cũ → mới (ActivityRecorder).
  *    Trang đã tự ghi nhật ký chi tiết (ActivityLog::record) thì không ghi thêm. Route chỉ đọc (lọc, tìm, gợi ý…) bỏ qua.
  *  - GET tải / xuất file → một dòng "Tải …".
@@ -34,9 +38,17 @@ class RecordActivity
             $route = $request->route()?->getName();
             if ($user && $route) {
                 $method = $request->method();
-                if ($method !== 'GET' && $method !== 'HEAD' && isset(config('activity.view_routes', [])[$route])) {
+                $write = $method !== 'GET' && $method !== 'HEAD';
+                $readOnly = !$write || isset(config('activity.view_routes', [])[$route]) || $this->matches($route, config('activity.read_routes', []));
+                $failure = $this->failure($request, $response, $recorder);
+                if ($failure) {
+                    // Thao tác bị lỗi: ghi cả lỗi lẫn những gì người dùng đã nhập. Trang chỉ xem / lọc: chỉ ghi lỗi hệ thống.
+                    if (!$readOnly || $failure['status'] >= 500) {
+                        $this->recordFailure($request, $route, $failure, $user->id);
+                    }
+                } elseif ($write && isset(config('activity.view_routes', [])[$route])) {
                     $this->recordView($request, $response, $route, $user->id);
-                } elseif ($method !== 'GET' && $method !== 'HEAD') {
+                } elseif ($write) {
                     $this->recordWrite($request, $response, $route, $recorder);
                 } elseif ($this->matches($route, config('activity.download_routes', []))) {
                     if ($response->getStatusCode() < 400) {
@@ -96,6 +108,9 @@ class RecordActivity
             }
         }
 
+        if ($recorder->notes()) {
+            $summary .= ' — ' . implode('; ', $recorder->notes());
+        }
         ActivityRecorder::write([
             'area' => $area,
             'action' => $verb,
@@ -103,6 +118,195 @@ class RecordActivity
             'summary' => mb_substr($summary, 0, 500),
             'changes' => $recorder->changes() ?: null,
         ]);
+    }
+
+    /**
+     * Thao tác có bị lỗi không: [status, kind, messages] hoặc null.
+     * Gồm: mã lỗi HTTP (422 dữ liệu sai, 403 không có quyền, 419 hết phiên, 500 lỗi hệ thống…), quay lại form kèm lỗi kiểm tra,
+     * quay lại kèm thông báo 'error' (controller bắt lỗi, vd "Thêm đơn hàng thất bại"), JSON trả success/ok = false.
+     */
+    private function failure(Request $request, Response $response, ActivityRecorder $recorder): ?array
+    {
+        $status = $response->getStatusCode();
+        $json = null;
+        if (str_contains((string) $response->headers->get('Content-Type'), 'json') && strlen((string) $response->getContent()) < 200000) {
+            $json = json_decode((string) $response->getContent(), true);
+        }
+        $flashNew = $request->hasSession() ? (array) $request->session()->get('_flash.new', []) : [];
+
+        if ($status >= 400) {
+            $msgs = [];
+            if (is_array($json) && isset($json['errors']) && is_array($json['errors'])) {
+                foreach ($json['errors'] as $list) {
+                    foreach ((array) $list as $m) {
+                        $msgs[] = (string) $m;
+                    }
+                }
+            }
+            if ($status === 419) {
+                $msgs = []; // "CSRF token mismatch." không có ích cho người đọc
+            }
+            $exception = property_exists($response, 'exception') ? $response->exception : null;
+            if (!$msgs && $status >= 500 && $exception instanceof Throwable) {
+                $msgs[] = class_basename($exception) . ': ' . $exception->getMessage();
+            } elseif (!$msgs && is_array($json) && is_string($json['message'] ?? null) && $json['message'] !== '') {
+                $msgs[] = $json['message'];
+            }
+            $kind = match (true) {
+                $status === 422 => 'dữ liệu không hợp lệ',
+                $status === 403 => 'không có quyền',
+                $status === 404 => 'không tìm thấy dữ liệu',
+                $status === 419 => 'hết phiên làm việc, trang để lâu cần tải lại',
+                $status === 429 => 'thao tác quá nhiều lần',
+                $status >= 500 => 'lỗi hệ thống',
+                default => 'lỗi ' . $status,
+            };
+
+            return ['status' => $status, 'kind' => $kind, 'messages' => $msgs];
+        }
+        // Không có quyền (PageAccess / SubAdminScope chuyển sang trang 403)
+        if ($status >= 300 && $status < 400 && rtrim((string) $response->headers->get('Location'), '/') === rtrim(route('403'), '/')) {
+            return ['status' => 403, 'kind' => 'không có quyền', 'messages' => []];
+        }
+        if ($status >= 300 && $status < 400 && in_array('errors', $flashNew, true)) {
+            $bag = $request->session()->get('errors');
+            $msgs = $bag && method_exists($bag, 'getBag') ? $bag->getBag('default')->all() : [];
+
+            return ['status' => 422, 'kind' => 'dữ liệu không hợp lệ', 'messages' => $msgs];
+        }
+        // Thông báo 'error' nhưng dữ liệu đã lưu (vd lưu nhật ký xong, AI chưa đọc được): vẫn là lưu thành công
+        if (in_array('error', $flashNew, true) && !$recorder->hasExplicit() && !($recorder->hasItems() && $recorder->persisted())) {
+            $m = $request->session()->get('error');
+
+            return ['status' => 400, 'kind' => 'không thực hiện được', 'messages' => is_scalar($m) ? [(string) $m] : []];
+        }
+        if (is_array($json) && (($json['success'] ?? null) === false || ($json['ok'] ?? null) === false || ($json['status'] ?? null) === 'error')) {
+            $m = $json['message'] ?? $json['error'] ?? $json['msg'] ?? null;
+
+            return ['status' => 400, 'kind' => 'không thực hiện được', 'messages' => is_scalar($m) && $m !== '' ? [(string) $m] : []];
+        }
+
+        return null;
+    }
+
+    /** "Sửa đơn #2350 — KHÔNG LƯU ĐƯỢC (dữ liệu không hợp lệ): Tên công ty tối đa 255 ký tự." kèm các ô đã nhập (SĐT, email, mật khẩu được che) */
+    private function recordFailure(Request $request, string $route, array $failure, int $userId): void
+    {
+        [$area, $areaLabel] = self::area($route);
+        $method = $request->method();
+        $verb = ($method === 'GET' || $method === 'HEAD') ? 'Mở trang' : (self::VERBS[$this->verb($route, $method)] ?? 'Thao tác');
+        $label = ($method === 'GET' || $method === 'HEAD') ? 'Mở trang · ' . $areaLabel
+            : (config('activity.labels', [])[$route] ?? $verb . ' · ' . $areaLabel);
+        $ids = [];
+        foreach ((array) $request->route()?->parameters() as $v) {
+            $id = is_object($v) && method_exists($v, 'getKey') ? $v->getKey() : (is_scalar($v) ? $v : null);
+            if ($id !== null && $id !== '') {
+                $ids[] = '#' . $id;
+            }
+        }
+        $msgs = array_values(array_unique(array_filter(array_map(
+            fn ($m) => mb_strimwidth(trim(SalesLogReader::maskContacts(preg_replace('/\s+/u', ' ', (string) $m))), 0, 200, '…'),
+            $failure['messages']
+        ))));
+        $summary = $label . ($ids ? ' ' . implode(', ', $ids) : '')
+            . ' — KHÔNG ' . (($method === 'GET' || $method === 'HEAD') ? 'MỞ' : 'LƯU') . ' ĐƯỢC (' . $failure['kind'] . ')'
+            . ($msgs ? ': ' . implode('; ', array_slice($msgs, 0, 5)) : '');
+        if (!Cache::add('activity:fail:' . $userId . ':' . md5($route . '|' . $summary), 1, 60)) {
+            return;
+        }
+        ActivityRecorder::write([
+            'area' => $area,
+            'action' => 'loi',
+            'route' => mb_substr($route, 0, 80),
+            'summary' => mb_substr($summary, 0, 500),
+            'changes' => ($method === 'GET' || $method === 'HEAD') ? null : ($this->entered($request) ?: null),
+        ]);
+    }
+
+    /** Các ô người dùng đã gửi lên (tối đa 25 ô, bỏ ô trống), che thông tin nhạy cảm: ["Tên công ty (đã nhập)" => [null, "…"]] */
+    private function entered(Request $request): array
+    {
+        $labels = self::fieldLabels();
+        $out = [];
+        $flat = [];
+        $walk = function ($v, string $key) use (&$walk, &$flat) {
+            if (count($flat) >= 60) {
+                return;
+            }
+            if (is_array($v)) {
+                if ($v !== [] && array_is_list($v) && collect($v)->every(fn ($x) => is_scalar($x) || $x === null)) {
+                    $flat[$key] = implode(', ', array_map('strval', array_filter($v, fn ($x) => $x !== null && $x !== '')));
+
+                    return;
+                }
+                foreach ($v as $k => $x) {
+                    $walk($x, $key === '' ? (string) $k : $key . '.' . $k);
+                }
+
+                return;
+            }
+            if ($v instanceof \Illuminate\Http\UploadedFile) {
+                $flat[$key] = 'file ' . $v->getClientOriginalName();
+
+                return;
+            }
+            if (is_scalar($v) || $v === null) {
+                $flat[$key] = $v === null ? '' : (is_bool($v) ? ($v ? '1' : '0') : (string) $v);
+            }
+        };
+        $walk($request->except(['_token', '_method']), '');
+        foreach ($flat as $key => $value) {
+            if (trim($value) === '' || count($out) >= 25) {
+                continue;
+            }
+            $base = preg_replace('/^(.*\.)?([^.]+?)(\.\d+)?$/', '$2', $key);
+            $base = preg_replace('/_\d+$/', '', $base);
+            $name = $labels[$base] ?? null;
+            // Ô kỹ thuật không có nhãn (cờ 0/1, mã ẩn…): bỏ
+            if ($name === null && (preg_match('/^\d{0,1}$/', trim($value)) || preg_match('/_(touched|id)$/', $base))) {
+                continue;
+            }
+            $name ??= $key;
+            if (isset(self::fieldFormats()[$base]) && !preg_match('/phone|email/i', $key)) {
+                $value = (string) TrackedModels::format(self::fieldFormats()[$base], $value);
+            }
+            if (preg_match('/phone|sdt|email|mail|pass|token|secret|api_?key|cccd|cmnd|account_no|stk|otp/i', $key)) {
+                $value = '(ẩn)';
+            } else {
+                $value = mb_strimwidth(SalesLogReader::maskContacts($value), 0, 150, '…');
+            }
+            $out[$name . ' (đã nhập)'] = [null, $value];
+        }
+
+        return $out;
+    }
+
+    /** Tên ô → cách hiển thị (đơn vị → tên viết tắt, trạng thái, có / không) */
+    private static function fieldFormats(): array
+    {
+        static $map = null;
+        if ($map === null) {
+            $map = [];
+            foreach (TrackedModels::config() as $cfg) {
+                $map += $cfg['format'] ?? [];
+            }
+        }
+
+        return $map;
+    }
+
+    /** Tên ô → nhãn tiếng Việt (form đơn hàng + các cột đang theo dõi trong nhật ký) */
+    private static function fieldLabels(): array
+    {
+        static $map = null;
+        if ($map === null) {
+            $map = array_map(fn ($v) => $v[1], OrderFieldLimits::TEXT) + OrderFieldLimits::NUMBER;
+            foreach (TrackedModels::config() as $cfg) {
+                $map += $cfg['fields'];
+            }
+        }
+
+        return $map;
     }
 
     /** Xem lịch theo tháng / lọc theo người (config activity.view_routes): "Xem lịch KTV tháng 11/2026 — lọc: Nguyễn Văn A" */

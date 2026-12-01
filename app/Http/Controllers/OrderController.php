@@ -402,7 +402,28 @@ class OrderController extends Controller
 		$groupMembers = $groupId ? Order::where('order_group_id', $groupId)->where('id', '!=', $order_id)->pluck('id')->all() : [];
 		// Kiểm soát giá: đơn lỗ / biên thấp / chiết khấu cao cần kế toán duyệt (Phân tích tài chính → Duyệt giá)
 		$priceCheck = app(\App\Services\Accounting\PriceGuard::class)->forOrder((int) $order_id);
-		return view('pages.admin.order.edit', compact('order', 'getAllUnit', 'files', 'schedule', 'scheduleKept', 'orderClosed', 'qtyLocked', 'moneyLocked', 'adminOverride', 'groupCode', 'groupMembers', 'priceCheck'));
+		// Cảnh báo khi bấm Lưu (org-order.js): đổi ngày, đơn vị, tiền khi đã xuất hóa đơn, số ca, phụ thu
+		$invoice = Accountant::where('order_id', $order_id)->first(['accountant_number', 'accountant_date']);
+		$guard = [
+			'mode' => 'edit',
+			'id' => (int) $order_id,
+			'scheduled' => $schedule && !$scheduleKept,
+			'scheduleText' => $schedule ? \App\Services\Schedule\ScheduleBoard::carLabel($schedule->car_name) . ', TX ' . ($schedule->car_driver_name ?: '—')
+				. ($schedule->car_ktv_name_1 ? ', KTV ' . collect([$schedule->car_ktv_name_1, $schedule->car_ktv_name_2])->filter()->join(', ') : '') : null,
+			'shot' => \App\Services\Schedule\ScheduleCancel::keepsScheduleOnReschedule($order->status_id),
+			'group' => $groupCode,
+			'invoice' => trim((string) ($invoice->accountant_number ?? '')) ?: null,
+			'invoiceDate' => $invoice && $invoice->accountant_date ? smartFormatDate($invoice->accountant_date) : null,
+			// Giá trị đang lưu (form có thể đang hiện số vừa nhập lại sau lỗi kiểm tra)
+			'old' => ['date' => (string) $order->ord_start_day, 'session' => trim((string) $order->ord_session) ?: 'Cả ngày',
+				'unit' => (string) $order->unit_id, 'qty' => (int) $order->order_quantity, 'surcharge' => (string) (int) $order->order_surcharge,
+				'print' => collect(['ord_doctor_read', 'ord_film', 'ord_form', 'ord_print', 'ord_form_print', 'ord_print_result', 'ord_film_sheet', 'order_warning'])
+					->mapWithKeys(fn ($f) => [$f => (string) ($order->{$f} ?? '')])->all()],
+			// Ngày chụp còn bao xa (đổi in phim / phiếu sát ngày thì nhắc gấp)
+			'today' => now()->toDateString(),
+		];
+		$this->keepOldInput($order);
+		return view('pages.admin.order.edit', compact('order', 'getAllUnit', 'files', 'schedule', 'scheduleKept', 'orderClosed', 'qtyLocked', 'moneyLocked', 'adminOverride', 'groupCode', 'groupMembers', 'priceCheck', 'guard'));
 	}
 
 	public function update(OrderRequestForm $request, $order_id)
@@ -570,6 +591,75 @@ class OrderController extends Controller
 			. ($cancelled ? '. Đơn đổi ngày / buổi chụp nên lịch xe cũ (' . \App\Services\Schedule\ScheduleBoard::carLabel($cancelled['car']) . ', TX ' . ($cancelled['driver'] ?: '—') . ') đã được hủy; đơn chuyển về Chưa lên lịch, cần xếp lại.' : ''));
 	}
 
+	/**
+	 * Nhật ký xóa đơn: lưu lại toàn bộ thông tin chính của đơn (đơn vị, công ty, ngày, số ca, tiền, lịch xe, nhóm, hóa đơn…)
+	 * để còn tra lại sau khi đơn đã mất. SĐT / email không lưu.
+	 */
+	private function logOrderDeletion(int $orderId): void
+	{
+		$o = Order::getOneOrder($orderId);
+		if (!$o) {
+			return;
+		}
+		$unit = Unit::whereKey($o->unit_id)->value('unit_abbreviation');
+		$car = \App\Models\CarKTV::where('order_id', $orderId)->where('car_active', 1)->first();
+		$group = Order::whereKey($orderId)->value('order_group_id');
+		$groupCode = $group ? \App\Models\OrderGroup::whereKey($group)->value('code') : null;
+		$date = $o->ord_start_day ? date('d/m/Y', strtotime($o->ord_start_day)) : null;
+		$info = array_filter([
+			'Đơn vị' => $unit,
+			'Tên Cty' => $o->ord_cty_name,
+			'Ngày chụp' => $date,
+			'Buổi' => $o->ord_session,
+			'Giờ chụp' => $o->ord_time,
+			'Dịch vụ' => $o->ord_select,
+			'Số ca' => $o->order_quantity,
+			'Trọn gói' => (int) $o->order_all_in_one ? 'Có' : null,
+			'Đơn giá' => $o->order_cost ?: null,
+			'Thành tiền' => $o->order_price,
+			'Đơn phụ thu' => (int) $o->order_surcharge ? 'Có' : null,
+			'Trạng thái' => \App\Services\Activity\TrackedModels::STATUS[(int) $o->status_id] ?? $o->status_id,
+			'Người liên hệ' => $o->customer_name,
+			'Địa chỉ chụp' => $o->customer_address,
+			'Lịch xe' => $car ? \App\Services\Schedule\ScheduleBoard::carLabel($car->car_name) . ', TX ' . ($car->car_driver_name ?: '—')
+				. ($car->car_ktv_name_1 ? ', KTV ' . collect([$car->car_ktv_name_1, $car->car_ktv_name_2])->filter()->join(', ') : '') : null,
+			'Nhóm đi chung' => $groupCode,
+			'Số HĐ' => trim((string) Accountant::where('order_id', $orderId)->value('accountant_number')) ?: null,
+			'Đã thanh toán' => $o->accountant_amount_paid ?: null,
+			'File danh sách' => $o->ord_list_file ?: null,
+			'Ghi chú' => $o->ord_note ? mb_strimwidth(\App\Services\Sales\SalesLogReader::maskContacts(trim((string) $o->ord_note)), 0, 300, '…') : null,
+		], fn ($v) => $v !== null && $v !== '');
+		$changes = array_map(fn ($v) => [$v, null], $info);
+		\App\Models\ActivityLog::record('don_hang', 'xoa',
+			'Xóa đơn #' . $orderId . ($unit ? ' (' . $unit . ')' : '') . ($o->ord_cty_name ? ' ' . mb_strimwidth((string) $o->ord_cty_name, 0, 60, '…') : '') . ($date ? ' · chụp ' . $date : ''),
+			null, $changes);
+	}
+
+	/**
+	 * Lưu lỗi (dữ liệu không hợp lệ) quay lại form: các ô hiện đúng dữ liệu vừa nhập, không nhảy về số cũ trong database.
+	 * Chỉ các ô của form; ô bị khóa (disabled) không gửi lên nên vẫn giữ số đang lưu. Gọi SAU khi đã tính lịch / khóa / cảnh báo theo database.
+	 */
+	private function keepOldInput($order): void
+	{
+		$old = session()->getOldInput();
+		if (!$old) {
+			return;
+		}
+		$fields = array_merge(array_keys(\App\Support\OrderFieldLimits::TEXT), array_keys(\App\Support\OrderFieldLimits::NUMBER),
+			['unit_id', 'overnight', 'order_surcharge', 'order_all_in_one']);
+		foreach ($fields as $f) {
+			if (!array_key_exists($f, $old) || !is_scalar($old[$f]) && $old[$f] !== null) {
+				continue;
+			}
+			$v = $old[$f];
+			// Tiền / số ca: form hiện bằng number_format nên đưa về số
+			if (in_array($f, ['order_cost', 'order_price', 'order_quantity'], true)) {
+				$v = (int) preg_replace('/\D/', '', (string) $v);
+			}
+			$order->{$f} = $v;
+		}
+	}
+
 	/** Form gửi reprice_group = các đơn chung nhóm Sales đồng ý sửa giá theo hợp đồng; trả về đoạn thông báo */
 	private function repriceGroup(Request $request, Order $order): string
 	{
@@ -631,6 +721,7 @@ class OrderController extends Controller
 		$order = Order::getOneOrder($order_id);
 		$files = array_combine(explode(',', $order->ord_list_file), explode(',', $order->ord_list_file_path));
 		$getAllUnit = Unit::orderBy('unit_code', 'ASC')->get();
+		$this->keepOldInput($order);
 		return view('pages.admin.order.copy', compact('order', 'getAllUnit', 'files'));
 	}
 	public function storeCopy(OrderRequestForm $request)
@@ -735,7 +826,11 @@ class OrderController extends Controller
 			$history = new HistoryEdit();
 			$history->order_id = $order->id;
 			$history->user_name = Auth::user()->email;
-			$history->history_action = 'Thêm đơn hàng';
+			$copyFrom = (int) $request->input('copy_from');
+			$history->history_action = $copyFrom ? 'Thêm đơn hàng (sao chép từ đơn #' . $copyFrom . ')' : 'Thêm đơn hàng';
+			if ($copyFrom) {
+				app(\App\Services\Activity\ActivityRecorder::class)->note('sao chép từ đơn #' . $copyFrom);
+			}
 			$history->save();
 			// Nhóm đi chung: Sale tích các đơn cùng đơn vị, cùng ngày ở form
 			$group = $request->filled('group_touched') ? app(\App\Services\OrderGroups::class)->sync($order, (array) $request->input('group_with', [])) : null;
@@ -755,6 +850,7 @@ class OrderController extends Controller
 		if ($order->isClosed()) {
 			return Redirect::route('order.index')->with('error', Order::closedMessage($order_id));
 		}
+		$this->logOrderDeletion((int) $order_id);
 		app(\App\Services\OrderGroups::class)->leave($order);
 		$order->delete();
 		$customer = Customer::findOrFail($order->customer_id);

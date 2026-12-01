@@ -20,6 +20,19 @@ class ActivityRecorder
 
     private int $explicit = 0;
 
+    /** @var string[] ghi chú thêm vào cuối dòng nhật ký chung, vd "sao chép từ đơn #3531" */
+    private array $notes = [];
+
+    public function note(string $text): void
+    {
+        $this->notes[] = $text;
+    }
+
+    public function notes(): array
+    {
+        return $this->notes;
+    }
+
     public function markExplicit(): void
     {
         $this->explicit++;
@@ -28,6 +41,33 @@ class ActivityRecorder
     public function hasExplicit(): bool
     {
         return $this->explicit > 0;
+    }
+
+    /**
+     * Có thay đổi nào thật sự còn trong database không (thêm / sửa: dòng còn; xóa: dòng đã mất).
+     * Dùng để phân biệt "lưu thất bại, đã rollback" với "đã lưu nhưng kèm cảnh báo".
+     */
+    public function persisted(): bool
+    {
+        foreach ($this->items as $it) {
+            $m = $it['model'];
+            try {
+                $exists = $m->newQueryWithoutScopes()->whereKey($m->getKey())->exists();
+            } catch (Throwable) {
+                continue;
+            }
+            if ($it['action'] === 'xoa' ? !$exists : $exists) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Trong request có thay đổi nào được gom không */
+    public function hasItems(): bool
+    {
+        return $this->items !== [];
     }
 
     public function add(Model $m, string $action): void
@@ -122,6 +162,7 @@ class ActivityRecorder
 
     public function reset(): void
     {
+        $this->notes = [];
         $this->items = [];
         $this->explicit = 0;
     }
