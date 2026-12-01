@@ -147,6 +147,10 @@
                         </tr>
                     </thead>
                     <tbody>
+                        @php
+                            // Đơn lên từ nhật ký trao đổi khách: hộp xóa hỏi thêm có ghi hủy vào nhật ký không
+                            $fromLog = \App\Models\SalesLogBooking::whereIn('order_id', collect($getAll->items() ?? $getAll)->pluck('id')->all() ?: [0])->pluck('order_id')->flip();
+                        @endphp
                         @foreach ($getAll as $key => $order)
                             <tr class="{{ $order->complete == 0 ? 'order-row--uncomplete' : '' }}">
                                 <td
@@ -215,7 +219,7 @@
                                         <a href="{{ route('order.edit', $order->id) }}" class="management-btn"><i
                                                 class="fa fa-pencil-square-o text-success text-active"></i>
                                         </a>
-                                        <form action="{{ route('order.destroy', $order->id) }}" method="POST" data-confirm="Xóa đơn #{{ $order->id }}? Ghi lý do xóa (lưu vào nhật ký hoạt động):" data-confirm-title="Xác nhận xóa đơn" data-reason="Vd: khách hủy lịch, lên đơn trùng…" data-confirm-ok="Xóa" data-confirm-danger>
+                                        <form action="{{ route('order.destroy', $order->id) }}" method="POST" data-confirm="Xóa đơn #{{ $order->id }}? Ghi lý do xóa (lưu vào nhật ký hoạt động):" data-confirm-title="Xác nhận xóa đơn" data-reason="Vd: khách hủy lịch, lên đơn trùng…" @if (isset($fromLog[$order->id])) data-reason-check="Đơn này lên từ nhật ký trao đổi khách: ghi lý do vào nhật ký (khách không chụp đợt này nữa). Bỏ tích nếu sẽ lên lại đơn khác cho đợt này." @endif data-confirm-ok="Xóa" data-confirm-danger>
                                             @method('delete')
                                             @csrf
                                             <button type="submit" class="management-btn button-submit"><i
@@ -237,7 +241,7 @@
                                             <a href="{{ route('order.edit', $order->id) }}" class="management-btn"><i
                                                     class="fa fa-pencil-square-o text-success text-active"></i>
                                             </a>
-                                            <form action="{{ route('order.destroy', $order->id) }}" method="POST" data-confirm="Xóa đơn #{{ $order->id }}? Ghi lý do xóa (lưu vào nhật ký hoạt động):" data-confirm-title="Xác nhận xóa đơn" data-reason="Vd: khách hủy lịch, lên đơn trùng…" data-confirm-ok="Xóa" data-confirm-danger>
+                                            <form action="{{ route('order.destroy', $order->id) }}" method="POST" data-confirm="Xóa đơn #{{ $order->id }}? Ghi lý do xóa (lưu vào nhật ký hoạt động):" data-confirm-title="Xác nhận xóa đơn" data-reason="Vd: khách hủy lịch, lên đơn trùng…" @if (isset($fromLog[$order->id])) data-reason-check="Đơn này lên từ nhật ký trao đổi khách: ghi lý do vào nhật ký (khách không chụp đợt này nữa). Bỏ tích nếu sẽ lên lại đơn khác cho đợt này." @endif data-confirm-ok="Xóa" data-confirm-danger>
                                                 @method('delete')
                                                 @csrf
                                                 <button type="submit" class="management-btn button-submit"><i

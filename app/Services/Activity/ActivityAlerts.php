@@ -147,7 +147,10 @@ class ActivityAlerts
         }
         arsort($counts);
 
-        return ['people' => $people->all(), 'counts' => $counts];
+        // Nhật ký trao đổi khách ↔ đơn hàng còn lệch tới cuối ngày
+        $gaps = app(\App\Services\Sales\SalesBookingGaps::class)->list();
+
+        return ['people' => $people->all(), 'counts' => $counts, 'gaps' => $gaps];
     }
 
     private function item(ActivityLog $log, array $reasons): array

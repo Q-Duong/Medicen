@@ -67,15 +67,15 @@ class ActivityAlertsCommand extends Command
     {
         $day = $this->option('day') ? Carbon::parse($this->option('day')) : Carbon::today();
         $r = $alerts->daily($day);
-        if (!$r['people']) {
+        if (!$r['people'] && !$r['gaps']) {
             $this->info('Ngày ' . $day->format('d/m/Y') . ' không có việc đáng chú ý.');
 
             return self::SUCCESS;
         }
         $total = array_sum(array_map(fn ($p) => count($p['viec']), $r['people']));
-        $subject = '📒 Nhật ký ngày ' . $day->format('d/m') . ': ' . $total . ' việc đáng chú ý';
+        $subject = '📒 Nhật ký ngày ' . $day->format('d/m') . ': ' . $total . ' việc đáng chú ý' . ($r['gaps'] ? ' · ' . count($r['gaps']) . ' đợt chụp chưa khớp đơn' : '');
 
-        return $this->send($to, $subject, ['mode' => 'daily', 'people' => $r['people'], 'counts' => $r['counts'], 'day' => $day]) ? self::SUCCESS : self::FAILURE;
+        return $this->send($to, $subject, ['mode' => 'daily', 'people' => $r['people'], 'counts' => $r['counts'], 'gaps' => $r['gaps'], 'day' => $day]) ? self::SUCCESS : self::FAILURE;
     }
 
     private function send(array $to, string $subject, array $payload): bool

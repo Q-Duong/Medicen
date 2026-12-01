@@ -374,6 +374,11 @@ Route::prefix('admin')->middleware(['auth'])->group(function () {
             Route::patch('viec/{id}', 'updateFollowup')->name('followups.update')->whereNumber('id');
             Route::delete('viec/{id}', 'destroyFollowup')->name('followups.destroy')->whereNumber('id');
             Route::post('tom-tat', 'digest')->name('digest');
+            // Lên đơn từ nhật ký: AI đọc các đợt chụp → form Thêm đơn điền sẵn, Sales kiểm tra và lưu
+            Route::post('{id}/doc-don', 'readBookings')->name('read_bookings')->whereNumber('id');
+            Route::post('{id}/len-don', 'startDrafts')->name('start_drafts')->whereNumber('id');
+            Route::get('dot/{booking}/len-don', 'draft')->name('draft')->whereNumber('booking');
+            Route::post('dot/{booking}', 'resolveBooking')->name('resolve_booking')->whereNumber('booking');
         });
     });
     // Tin tức trên website (Admin + Sales): soạn bài, ảnh, đăng / hẹn giờ

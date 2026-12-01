@@ -46,7 +46,7 @@ class SalesLogReader
             . "\n" . self::INSTRUCTIONS];
 
         $message = $this->client->messages->create(
-            maxTokens: 4000,
+            maxTokens: 8000,
             messages: [['role' => 'user', 'content' => $content]],
             model: config('claude.model'),
             outputConfig: ['effort' => 'low', 'format' => ['type' => 'json_schema', 'schema' => $this->schema()]],
@@ -97,8 +97,45 @@ class SalesLogReader
             'important' => (bool) ($d['important'] ?? false),
             'important_reason' => $str($d['important_reason'] ?? null, 300),
             'followups' => array_slice($followups, 0, 8),
+            'bookings' => $this->bookings((array) ($d['bookings'] ?? []), $day, $str),
             'readable' => (bool) ($d['readable'] ?? true),
         ];
+    }
+
+    /** Các đợt chụp để lên đơn: chỉ giữ giá trị hợp lệ của form đơn hàng, ngày không có thật / đã qua quá xa thì bỏ trống */
+    private function bookings(array $list, Carbon $day, callable $str): array
+    {
+        $out = [];
+        foreach (array_slice($list, 0, 12) as $b) {
+            if (!is_array($b)) {
+                continue;
+            }
+            $date = is_string($b['date'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $b['date']) && strtotime($b['date']) ? $b['date'] : null;
+            if ($date && Carbon::parse($date)->lt($day->copy()->subDays(60))) {
+                $date = null;
+            }
+            $row = [
+                'date' => $date,
+                'session' => in_array($b['session'] ?? '', \App\Support\OrderOptions::SESSIONS, true) ? $b['session'] : null,
+                'time' => $str($b['time'] ?? null, 100),
+                'company' => $str($b['company'] ?? null, 255),
+                'address' => $str($b['address'] ?? null, 255),
+                'contact_name' => $str($b['contact_name'] ?? null, 255),
+                'quantity' => max(0, min(100000, (int) ($b['quantity'] ?? 0))) ?: null,
+                'service' => in_array($b['service'] ?? '', \App\Support\OrderOptions::SERVICES, true) ? $b['service'] : null,
+                'note' => $str($b['note'] ?? null, 1000),
+                'is_change' => (bool) ($b['is_change'] ?? false),
+                'change_detail' => $str($b['change_detail'] ?? null, 300),
+            ];
+            // In phim / phiếu: chỉ ghi khi tin nhắn có nhắc (null = giữ như đơn cũ)
+            foreach (\App\Support\OrderOptions::PRINT as $field => [, $values]) {
+                $v = $b['print'][$field] ?? null;
+                $row[$field] = is_string($v) && $v !== 'khong_nhac' && in_array($v === 'trong' ? '' : $v, $values, true) ? ($v === 'trong' ? '' : $v) : null;
+            }
+            $out[] = $row;
+        }
+
+        return $out;
     }
 
     /** Che số điện thoại / email trước khi gửi AI và trước khi lưu tóm tắt */
@@ -124,6 +161,17 @@ sau cuộc gọi) và điền các trường. Không bịa; chỉ dựa vào n�
   Khách hẹn trả lời vào ngày nào → việc "Gọi lại hỏi kết quả…" đúng ngày đó. due_on: YYYY-MM-DD; đổi "mai", "thứ 5 tuần sau", "cuối tháng"
   theo ngày diễn ra; không nêu hạn thì lấy ngày làm việc kế tiếp (bỏ Chủ nhật). Không có việc gì thì mảng rỗng. Tối đa 5 việc.
 - readable: false nếu ảnh mờ / không phải trao đổi với khách.
+- bookings: các ĐỢT CHỤP để lên đơn hàng, chỉ khi khách đặt / chốt lịch chụp hoặc gửi thông tin chụp cụ thể (có ngày hoặc khách nói rõ muốn
+  chụp). Chỉ hỏi giá, chưa chốt gì → mảng rỗng. Mỗi NGÀY chụp là một đợt (khách chụp 3 ngày 5, 6, 7/12 → 3 đợt); cùng ngày nhưng khác
+  công ty / khác buổi cũng tách đợt. Mỗi đợt:
+  · date YYYY-MM-DD (đổi "thứ 5 tuần sau", "mai"… theo ngày diễn ra; không rõ ngày → ""), session "Cả ngày" | "Sáng" | "Chiều" | "" (không nói),
+    time giờ chụp như khách ghi (vd "7h00 - 11h30"), company tên công ty / đơn vị được chụp, address địa chỉ chụp, contact_name tên người
+    liên hệ (KHÔNG ghi số điện thoại), quantity số ca của đợt đó (0 nếu không rõ; tổng nhiều ngày mà không chia thì 0),
+    service đúng một giá trị trong danh sách dịch vụ ("X-quang phổi" không nói tư thế → "Phổi (1 Tư thế)"; không nói dịch vụ → ""),
+    note: CHỈ yêu cầu riêng cho đợt này mà KTV / tài xế cần biết (vd "chụp thêm 5 ca người nhà", "xe vào cổng sau", "khách tự in phiếu");
+    KHÔNG ghi những câu như "như lần trước", "giống lần trước", "chưa rõ…" (hệ thống tự lấy theo đơn cũ); không có thì "".
+  · print: chỉ điền ô khách / Sales có NHẮC tới, ô không nhắc ghi "khong_nhac" (hệ thống giữ như đơn cũ của khách). Giá trị "trong" = để trống.
+  · is_change: true nếu đây là khách ĐỔI ngày / số ca / thông tin của lịch ĐÃ đặt trước đó (không phải đặt mới); change_detail: đổi gì (1 câu).
 TXT;
 
     private function schema(): array
@@ -141,8 +189,19 @@ TXT;
                     'title' => ['type' => 'string'], 'due_on' => ['type' => 'string'],
                 ], 'required' => ['title', 'due_on'], 'additionalProperties' => false]],
                 'readable' => ['type' => 'boolean'],
+                'bookings' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => [
+                    'date' => ['type' => 'string'], 'session' => ['type' => 'string', 'enum' => array_merge(\App\Support\OrderOptions::SESSIONS, [''])],
+                    'time' => ['type' => 'string'], 'company' => ['type' => 'string'], 'address' => ['type' => 'string'], 'contact_name' => ['type' => 'string'],
+                    'quantity' => ['type' => 'integer'], 'service' => ['type' => 'string', 'enum' => array_merge(\App\Support\OrderOptions::SERVICES, [''])],
+                    'note' => ['type' => 'string'], 'is_change' => ['type' => 'boolean'], 'change_detail' => ['type' => 'string'],
+                    'print' => ['type' => 'object', 'properties' => collect(\App\Support\OrderOptions::PRINT)->map(fn ($p) => ['type' => 'string',
+                        'enum' => array_values(array_unique(array_merge(array_map(fn ($v) => $v === '' ? 'trong' : $v, $p[1]), ['khong_nhac']))),
+                        'description' => $p[0]])->all(),
+                        'required' => array_keys(\App\Support\OrderOptions::PRINT), 'additionalProperties' => false],
+                ], 'required' => ['date', 'session', 'time', 'company', 'address', 'contact_name', 'quantity', 'service', 'note', 'is_change', 'change_detail', 'print'],
+                    'additionalProperties' => false]],
             ],
-            'required' => ['kind', 'customer', 'unit_hint', 'summary', 'important', 'important_reason', 'followups', 'readable'],
+            'required' => ['kind', 'customer', 'unit_hint', 'summary', 'important', 'important_reason', 'followups', 'readable', 'bookings'],
             'additionalProperties' => false,
         ];
     }

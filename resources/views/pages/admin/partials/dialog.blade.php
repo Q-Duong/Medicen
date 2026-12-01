@@ -20,6 +20,8 @@
     .uidlg__input { display: block; width: 100%; margin-top: 12px; padding: 9px 11px; border: 1px solid #e2ded3; border-radius: 10px; font: inherit; font-size: 14px; resize: vertical; box-sizing: border-box; }
     .uidlg__input:focus { outline: none; border-color: #c96442; box-shadow: 0 0 0 3px rgba(201, 100, 66, .15); }
     .uidlg__err { margin-top: 6px; color: #b3261e; font-size: 13px; }
+    .uidlg__check { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; font-size: 13.5px; color: #4a4843; line-height: 1.45; cursor: pointer; }
+    .uidlg__check input { margin-top: 3px; }
     .uidlg__msg { margin: 0; font-size: 14px; line-height: 1.55; color: #4a4843; white-space: pre-line; overflow-wrap: anywhere; }
     .uidlg__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
     .uidlg__btn { height: 38px; padding: 0 16px; border-radius: 11px; border: 1px solid #e7e4dc; background: #fff; color: #1f1e1d;
@@ -57,7 +59,8 @@
                 el.innerHTML = '<div class="uidlg__box"><div class="uidlg__head"><div class="uidlg__icon"><i class="' + icon + '"></i></div><div>'
                     + (title ? '<p class="uidlg__title">' + esc(title) + '</p>' : '')
                     + '<p class="uidlg__msg">' + esc(message) + '</p>'
-                    + (input ? '<textarea class="uidlg__input" rows="3" maxlength="' + (input.max || 500) + '" placeholder="' + esc(input.placeholder || '') + '"></textarea><div class="uidlg__err" hidden></div>' : '')
+                    + (input ? '<textarea class="uidlg__input" rows="3" maxlength="' + (input.max || 500) + '" placeholder="' + esc(input.placeholder || '') + '"></textarea><div class="uidlg__err" hidden></div>'
+                        + (input.check ? '<label class="uidlg__check"><input type="checkbox" checked> ' + esc(input.check) + '</label>' : '') : '')
                     + '</div></div><div class="uidlg__actions">'
                     + (cancel ? '<button type="button" class="uidlg__btn" data-r="0">' + esc(cancel) + '</button>' : '')
                     + '<button type="button" class="uidlg__btn uidlg__btn--ok" data-r="1">' + esc(ok) + '</button></div></div>';
@@ -96,7 +99,8 @@
                             field.focus();
                             return;
                         }
-                        close(v);
+                        const ck = el.querySelector('.uidlg__check input');
+                        close(ck ? { value: v, checked: ck.checked } : v);
                         return;
                     }
                     if (b) close(b.dataset.r === '1');
@@ -113,7 +117,7 @@
         window.uiPrompt = (message, o = {}) => open({
             title: o.title || 'Nhập thông tin', message, ok: o.ok || 'Đồng ý', cancel: o.cancel || 'Hủy',
             variant: o.danger ? 'danger' : 'confirm', icon: o.icon || (o.danger ? 'far fa-trash-alt' : 'far fa-edit'),
-            input: { placeholder: o.placeholder, min: o.min, max: o.max, error: o.error },
+            input: { placeholder: o.placeholder, min: o.min, max: o.max, error: o.error, check: o.check },
         });
         window.uiAlert = (message, o = {}) => open({
             title: o.title || (o.type === 'info' ? 'Thông báo' : 'Có lỗi'), message, ok: o.ok || 'Đã hiểu', cancel: null,
@@ -153,13 +157,18 @@
             const submitter = e.submitter;
             // data-reason="Lý do…": bắt buộc nhập lý do (gửi kèm ô reason, lưu vào nhật ký)
             if (form.dataset.reason !== undefined) {
-                const reason = await uiPrompt(form.dataset.confirm, { title: form.dataset.confirmTitle, ok: form.dataset.confirmOk,
+                // data-reason-check="…": thêm ô tích (mặc định có tích), gửi kèm update_log = 1 / 0
+                const res = await uiPrompt(form.dataset.confirm, { title: form.dataset.confirmTitle, ok: form.dataset.confirmOk,
                     danger: form.hasAttribute('data-confirm-danger'), placeholder: form.dataset.reason || 'Lý do', min: 5, max: 500,
-                    error: 'Vui lòng ghi lý do (ít nhất 5 ký tự).' });
-                if (reason === false) return;
-                let h = form.querySelector('input[name="reason"]');
-                if (!h) { h = document.createElement('input'); h.type = 'hidden'; h.name = 'reason'; form.appendChild(h); }
-                h.value = reason;
+                    error: 'Vui lòng ghi lý do (ít nhất 5 ký tự).', check: form.dataset.reasonCheck || null });
+                if (res === false) return;
+                const put = (name, value) => {
+                    let h = form.querySelector('input[name="' + name + '"]');
+                    if (!h) { h = document.createElement('input'); h.type = 'hidden'; h.name = name; form.appendChild(h); }
+                    h.value = value;
+                };
+                put('reason', typeof res === 'object' ? res.value : res);
+                if (typeof res === 'object') put('update_log', res.checked ? '1' : '0');
             } else {
                 const yes = await uiConfirm(form.dataset.confirm, { title: form.dataset.confirmTitle, ok: form.dataset.confirmOk, danger: form.hasAttribute('data-confirm-danger') });
                 if (!yes) return;

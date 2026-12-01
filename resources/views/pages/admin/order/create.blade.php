@@ -11,6 +11,7 @@
     <div class="row">
         <div class="col-lg-12">
             @include('pages.admin.order._import_notice')
+            @include('pages.admin.order._sales_draft')
             <section class="panel">
                 <header class="panel-heading">
                     Thêm đơn hàng
@@ -26,6 +27,10 @@
                             @csrf
                             @if (old('excel_upload_id'))
                                 <input type="hidden" name="excel_upload_id" value="{{ old('excel_upload_id') }}">
+                            @endif
+                            {{-- Lên đơn từ nhật ký trao đổi khách: nối đơn với đợt chụp --}}
+                            @if (old('sales_log_booking_id'))
+                                <input type="hidden" name="sales_log_booking_id" value="{{ old('sales_log_booking_id') }}">
                             @endif
                             <div class="form-group">
                                 <label for="exampleInputPassword1">Đơn vị thuê xe</label>

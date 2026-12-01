@@ -39,21 +39,26 @@ class SalesDigestCommand extends Command
 
             return self::FAILURE;
         }
-        if (!$digest) {
+        // Đợt chụp trong nhật ký chưa khớp đơn hàng (chưa lên đơn, đơn đã bị xóa, khách đổi lịch chưa xử lý)
+        $gaps = app(\App\Services\Sales\SalesBookingGaps::class)->list();
+        if (!$digest && !$gaps) {
             $this->info('Ngày ' . $day->format('d/m/Y') . ' không có nhật ký / việc / thao tác nào của Sales, không gửi.');
 
             return self::SUCCESS;
         }
-        $this->line($digest->content);
+        $this->line($digest?->content ?? '');
+        foreach ($gaps as $g) {
+            $this->line('• ' . $g['text']);
+        }
         if ($this->option('no-mail')) {
             return self::SUCCESS;
         }
         try {
             Mail::to($to)->send(new FinanceMail('📋 Trao đổi khách ngày ' . $day->format('d/m') . ': việc cần nhắc', 'emails.sales.digest', [
-                'day' => $day, 'html' => FinanceCfoReport::emailHtml($digest->content), 'stats' => $digest->stats,
+                'day' => $day, 'html' => $digest ? FinanceCfoReport::emailHtml($digest->content) : '', 'stats' => $digest?->stats ?? [], 'gaps' => $gaps,
                 'url' => route('sales_logs.index', ['ngay' => $day->toDateString()]),
             ]));
-            $digest->update(['emailed_at' => now()]);
+            $digest?->update(['emailed_at' => now()]);
         } catch (Throwable $e) {
             Log::error('Gửi email nhắc việc Sales lỗi', ['error' => $e->getMessage()]);
             $this->error('Gửi email lỗi: ' . $e->getMessage());

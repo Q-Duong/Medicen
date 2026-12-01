@@ -28,7 +28,7 @@ class SalesLogController extends Controller
     {
         $day = $this->day($request->query('ngay'));
         $userId = (int) $request->query('nguoi') ?: null;
-        $logs = SalesLog::with(['followups', 'user:id,name', 'unit:id,unit_abbreviation,unit_name'])
+        $logs = SalesLog::with(['followups', 'bookings', 'user:id,name', 'unit:id,unit_abbreviation,unit_name'])
             ->whereDate('happened_on', $day)->when($userId, fn ($q) => $q->where('user_id', $userId))
             ->orderByDesc('created_at')->get();
         $today = Carbon::today();
@@ -43,10 +43,23 @@ class SalesLogController extends Controller
         $doneToday = SalesFollowup::whereNotNull('done_at')->where('done_at', '>=', $today)->when($userId, fn ($q) => $q->where('user_id', $userId))->latest('done_at')->limit(20)->get();
         $units = DB::table('units')->orderBy('unit_abbreviation')->get(['id', 'unit_abbreviation', 'unit_name']);
 
+        // Đợt chụp → đơn: đơn còn tồn tại không (đã bị xóa thì nhắc ghi lý do), đơn cũ có thể bị đổi lịch
+        $bookings = $logs->flatMap->bookings;
+        $orderIds = $bookings->pluck('order_id')->filter()->all();
+        $builder = app(\App\Services\Sales\OrderDraftBuilder::class);
+        $bookingInfo = [
+            'exists' => $orderIds ? DB::table('orders')->whereIn('id', $orderIds)->pluck('id')->mapWithKeys(fn ($id) => [$id => true])->all() : [],
+            'related' => $bookings->whereIn('status', ['pending', 'change'])->mapWithKeys(fn ($b) => [$b->id => $builder->related($b->setRelation('log', $logs->firstWhere('id', $b->sales_log_id)))])->all(),
+            // Tên công ty trong tin nhắn so với tên trong đơn cũ (khác cách viết / công ty mới / từng đi với đơn vị khác)
+            'company' => $bookings->whereIn('status', ['pending', 'change'])->mapWithKeys(fn ($b) => [$b->id => $builder->companyCheck($b)['warnings']])->all(),
+        ];
+        $gaps = app(\App\Services\Sales\SalesBookingGaps::class)->list($userId);
+
         return view('pages.admin.sales_logs.index', [
             'day' => $day, 'logs' => $logs, 'groups' => $groups, 'doneToday' => $doneToday, 'units' => $units,
             'users' => SalesDay::salesUsers(), 'userId' => $userId, 'digest' => SalesDigest::whereDate('day', $day)->first(),
             'canEdit' => \App\Http\Middleware\PageAccess::allows(Auth::user(), ['sales_log_edit']),
+            'bookingInfo' => $bookingInfo, 'gaps' => $gaps,
         ]);
     }
 
@@ -78,7 +91,9 @@ class SalesLogController extends Controller
             $images[] = $name;
         }
         $log = new SalesLog(['user_id' => Auth::id(), 'happened_on' => $day, 'kind' => $data['kind'], 'unit_id' => $data['unit_id'] ?? null,
-            'raw_text' => $text !== '' ? SalesLogReader::maskContacts($text) : null, 'images' => $images ?: null]);
+            'raw_text' => $text !== '' ? SalesLogReader::maskContacts($text) : null, 'images' => $images ?: null,
+            // SĐT trong đoạn chat: lấy ở máy chủ (không gửi AI) để điền đơn khi lên đơn từ nhật ký
+            'phones' => mb_substr(implode(',', \App\Services\Sales\OrderDraftBuilder::phonesIn($text)), 0, 191) ?: null]);
         $ai = null;
         try {
             $ai = $reader->read($text, array_map(fn ($n) => Storage::disk('local')->path(self::IMG_DIR . '/' . $n), $images), $data['kind'], $day);
@@ -98,10 +113,143 @@ class SalesLogController extends Controller
         foreach ($ai['followups'] ?? [] as $f) {
             $log->followups()->create(['user_id' => Auth::id(), 'unit_id' => $log->unit_id, 'customer' => $log->customer, 'title' => $f['title'], 'due_on' => $f['due_on']]);
         }
+        $nb = $ai ? $this->saveBookings($log, $ai['bookings'] ?? []) : 0;
+        if ($ai) {
+            \Illuminate\Support\Facades\DB::table('sales_logs')->where('id', $log->id)->update(['bookings_read_at' => now()]);
+        }
         $n = count($ai['followups'] ?? []);
-        $msg = $log->ai_status === 'done' ? 'Đã lưu nhật ký' . ($n ? ", AI tách {$n} việc cần làm." : '.') : 'Đã lưu nhật ký, nhưng AI chưa đọc được: ' . e($log->ai_error) . '. Có thể tự ghi tóm tắt / thêm việc.';
+        $msg = $log->ai_status === 'done' ? 'Đã lưu nhật ký' . ($n ? ", AI tách {$n} việc cần làm" : '') . ($nb ? ", đọc được {$nb} đợt chụp — bấm \"Lên đơn\" để tạo đơn" : '') . '.'
+            : 'Đã lưu nhật ký, nhưng AI chưa đọc được: ' . e($log->ai_error) . '. Có thể tự ghi tóm tắt / thêm việc.';
 
         return redirect()->route('sales_logs.index', ['ngay' => $day->toDateString()])->with($log->ai_status === 'done' ? 'success' : 'error', $msg)->with('sl_new', $log->id);
+    }
+
+    /** Lưu các đợt chụp AI đọc được (bỏ đợt trùng ngày + công ty) */
+    private function saveBookings(SalesLog $log, array $bookings): int
+    {
+        // Chưa nhận ra đơn vị: dò tên công ty được chụp trong các đơn cũ (đơn vị thuê có thể là bệnh viện / phòng khám khác)
+        if (!$log->unit_id && $bookings) {
+            $builder = app(\App\Services\Sales\OrderDraftBuilder::class);
+            foreach ($bookings as $b) {
+                if ($unit = $builder->unitForCompany($b['company'] ?? null)) {
+                    DB::table('sales_logs')->where('id', $log->id)->update(['unit_id' => $unit]);
+                    $log->unit_id = $unit;
+                    // Đánh dấu đơn vị là web tự đoán (form tô vàng ô Đơn vị để Sales xác nhận)
+                    $bookings = array_map(fn ($x) => $x + ['unit_guessed' => true], $bookings);
+                    break;
+                }
+            }
+        }
+        $n = 0;
+        $seen = [];
+        foreach ($bookings as $b) {
+            $key = ($b['date'] ?? '') . '|' . mb_strtolower((string) ($b['company'] ?? '')) . '|' . ($b['session'] ?? '');
+            if (isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            $booking = $log->bookings()->create(['position' => ++$n, 'data' => $b, 'status' => !empty($b['is_change']) ? 'change' : 'pending']);
+            // Khách đổi lịch đơn cũ: ghi đơn có thể liên quan để mở sửa
+            if (!empty($b['is_change'])) {
+                $rel = app(\App\Services\Sales\OrderDraftBuilder::class)->related($booking);
+                $booking->update(['related_order_id' => $rel[0]['id'] ?? null]);
+            }
+        }
+
+        return $n;
+    }
+
+    /**
+     * "Đọc lại để lên đơn" cho nhật ký đã có (ghi trước khi có tính năng, hoặc AI chưa tách đợt): đọc lại đoạn chat / ảnh,
+     * chỉ thêm các đợt chụp, không đổi tóm tắt / việc cần làm.
+     */
+    public function readBookings(int $id, SalesLogReader $reader)
+    {
+        $log = SalesLog::findOrFail($id);
+        if ($log->bookings()->exists()) {
+            return back()->with('error', 'Nhật ký này đã có các đợt chụp.');
+        }
+        $paths = array_values(array_filter(array_map(fn ($n) => Storage::disk('local')->path(self::IMG_DIR . '/' . $n), (array) $log->images), 'is_file'));
+        if (trim((string) $log->raw_text) === '' && !$paths) {
+            return back()->with('error', 'Nhật ký không còn đoạn chat / ảnh để đọc lại.');
+        }
+        @set_time_limit(180);
+        try {
+            $ai = $reader->read((string) $log->raw_text, $paths, $log->kind, Carbon::parse($log->happened_on));
+        } catch (Throwable $e) {
+            Log::warning('AI đọc lại nhật ký để lên đơn lỗi', ['log' => $log->id, 'error' => $e->getMessage()]);
+
+            return back()->with('error', 'AI chưa đọc được: ' . $e->getMessage());
+        }
+        if (!$log->unit_id && $ai['unit_id']) {
+            DB::table('sales_logs')->where('id', $log->id)->update(['unit_id' => $ai['unit_id']]);
+            $log->unit_id = $ai['unit_id'];
+        }
+        $n = $this->saveBookings($log, $ai['bookings']);
+        DB::table('sales_logs')->where('id', $log->id)->update(['bookings_read_at' => now()]);
+
+        return back()->with($n ? 'success' : 'error', $n ? "Đọc được {$n} đợt chụp. Bấm \"Lên đơn\" để tạo đơn." : 'Không thấy đợt chụp nào trong nhật ký này (khách chưa chốt lịch).');
+    }
+
+    /** Bắt đầu lên đơn: các đợt Sales tích trong popup lần lượt mở form Thêm đơn điền sẵn */
+    public function startDrafts(Request $request, int $id)
+    {
+        $log = SalesLog::findOrFail($id);
+        $ids = $log->bookings()->whereIn('id', array_map('intval', (array) $request->input('bookings', [])))->whereIn('status', ['pending', 'change'])->pluck('id')->all();
+        if (!$ids) {
+            return back()->with('error', 'Chọn ít nhất một đợt để lên đơn.');
+        }
+        session(['sales_draft_queue' => $ids, 'sales_draft_total' => count($ids)]);
+
+        return redirect()->route('sales_logs.draft', $ids[0]);
+    }
+
+    /** Mở form Thêm đơn điền sẵn cho một đợt (old input + khung thông báo, ô tô vàng) */
+    public function draft(int $booking, \App\Services\Sales\OrderDraftBuilder $builder)
+    {
+        $b = \App\Models\SalesLogBooking::with('log')->findOrFail($booking);
+        if ($b->status === 'created' && $b->order_id && DB::table('orders')->where('id', $b->order_id)->exists()) {
+            return redirect()->route('order.edit', $b->order_id)->with('error', 'Đợt này đã lên đơn #' . $b->order_id . '.');
+        }
+        $d = $builder->build($b);
+        $queue = array_values(array_map('intval', (array) session('sales_draft_queue', [])));
+        // Vị trí trong lượt lên đơn: "Đơn 2/3" (hàng chờ bớt dần sau mỗi đơn đã lưu)
+        $total = max(count($queue), (int) session('sales_draft_total', 0));
+        $pos = in_array($b->id, $queue, true) ? $total - count($queue) : false;
+        // Bản AI điền (để biết Sales đã sửa ô nào khi lưu) + bản nháp cho form (giữ theo mã đợt, không phụ thuộc lượt mở kế tiếp:
+        // yêu cầu chạy nền của trang cũ chen vào giữa thì dữ liệu flash bị mất)
+        session(['sales_draft_ai.' . $b->id => $d['input']]);
+        session(['sales_draft.' . $b->id => [
+            'input' => $d['input'] + ['sales_log_booking_id' => $b->id],
+            'meta' => [
+                'booking' => $b->id, 'log' => $b->sales_log_id, 'label' => $b->label(), 'customer' => $b->log->customer,
+                'yellow' => $d['yellow'], 'sources' => $d['sources'], 'warnings' => $d['warnings'], 'related' => $d['related'], 'company_suggest' => $d['company_suggest'],
+                'position' => $pos === false ? null : $pos + 1, 'total' => $pos === false ? 1 : $total,
+                'back' => route('sales_logs.index', ['ngay' => $b->log->happened_on->toDateString()]),
+            ],
+        ]]);
+
+        return redirect()->route('order.create', ['nhat_ky_dot' => $b->id]);
+    }
+
+    /** Bỏ qua / khách hủy một đợt (có lý do) hoặc mở lại */
+    public function resolveBooking(Request $request, int $booking)
+    {
+        $b = \App\Models\SalesLogBooking::with('log')->findOrFail($booking);
+        if ($request->boolean('reopen')) {
+            $b->update(['status' => 'pending', 'note' => null, 'resolved_by' => null, 'resolved_at' => null, 'order_id' => null]);
+            \App\Models\ActivityLog::record('nhat_ky_sales', 'sua', 'Mở lại đợt chụp ' . $b->label() . ' (nhật ký trao đổi khách #' . $b->sales_log_id . ')');
+
+            return back()->with('success', 'Đã mở lại đợt ' . $b->label() . '.');
+        }
+        $reason = trim((string) $request->input('reason'));
+        if (mb_strlen($reason) < 5) {
+            return back()->with('error', 'Ghi lý do bỏ qua đợt này (ít nhất 5 ký tự).');
+        }
+        $b->update(['status' => 'cancelled', 'note' => mb_substr(SalesLogReader::maskContacts($reason), 0, 500), 'resolved_by' => Auth::id(), 'resolved_at' => now()]);
+        \App\Models\ActivityLog::record('nhat_ky_sales', 'sua', 'Bỏ qua đợt chụp ' . $b->label() . ' (nhật ký trao đổi khách #' . $b->sales_log_id . ') — lý do: ' . $b->note);
+
+        return back()->with('success', 'Đã ghi: không lên đơn đợt ' . $b->label() . '.');
     }
 
     public function update(Request $request, int $id)

@@ -7,6 +7,21 @@
 @push('js')
     <script src="{{ versionResource('assets/js/tool/sales-log.js') }}" defer></script>
 @endpush
+@push('js')
+    <script>
+        // Popup "Lên đơn từ tin nhắn" (dialog)
+        document.addEventListener('click', function (e) {
+            const open = e.target.closest('[data-sl-dialog]');
+            if (open) {
+                const d = document.getElementById(open.dataset.slDialog);
+                if (d && d.showModal) d.showModal();
+                return;
+            }
+            if (e.target.closest('[data-sl-close]')) e.target.closest('dialog').close();
+            if (e.target.tagName === 'DIALOG') e.target.close();
+        });
+    </script>
+@endpush
 @section('admin_content')
     @php
         $isToday = $day->isToday();
@@ -137,6 +152,7 @@
                                 @endforeach
                             </ul>
                         @endif
+                        @include('pages.admin.sales_logs._bookings', ['l' => $l])
                         @if ($canEdit)
                         <form method="POST" action="{{ route('sales_logs.followups.store') }}" class="sl-addtodo">
                             @csrf <input type="hidden" name="sales_log_id" value="{{ $l->id }}">
@@ -164,6 +180,19 @@
 
             {{-- Việc cần làm --}}
             <aside class="sl-side">
+                @if ($gaps)
+                    {{-- Đối chiếu nhật ký ↔ đơn hàng (App\Services\Sales\SalesBookingGaps) --}}
+                    <section class="sf-card sl-gaps">
+                        <h2><i class="fas fa-exclamation-triangle"></i> Nhật ký – đơn hàng còn lệch <b>{{ count($gaps) }}</b></h2>
+                        <ul>
+                            @foreach (array_slice($gaps, 0, 20) as $g)
+                                <li class="sl-gaps__{{ $g['kind'] }}"><a href="{{ $g['url'] }}">{{ $g['text'] }}</a>
+                                    <span class="sl-meta">{{ $g['customer'] ?: 'Khách' }} · nhật ký {{ $g['day'] }}{{ $g['user'] ? ' · ' . $g['user'] : '' }}</span></li>
+                            @endforeach
+                        </ul>
+                        <p class="sl-meta">Mở nhật ký để lên đơn, hoặc bấm "Bỏ qua" / "Ghi lý do" nếu khách không chụp đợt đó.</p>
+                    </section>
+                @endif
                 <section class="sf-card sl-todo-card">
                     <h2><i class="far fa-check-square"></i> Việc cần làm</h2>
                     @foreach ($groups as $key => [$label, $items])

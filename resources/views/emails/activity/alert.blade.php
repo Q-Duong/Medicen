@@ -23,6 +23,16 @@
                 </div>
             @endforeach
         @else
+            @if (!empty($gaps))
+                <div style="margin:0 0 16px;padding:12px 14px;border-left:4px solid #c26a00;background:#fffaf0;border-radius:0 10px 10px 0;">
+                    <div style="font-weight:700;color:#7a4300;">Nhật ký trao đổi khách – đơn hàng còn lệch ({{ count($gaps) }})</div>
+                    <ul style="margin:6px 0 0;padding-left:18px;font-size:13px;">
+                        @foreach (array_slice($gaps, 0, 25) as $g)
+                            <li><a href="{{ $g['url'] }}" style="color:#1f1e1d;">{{ $g['text'] }}</a> <span style="color:#73716c;">— {{ $g['customer'] ?: 'khách' }}, {{ $g['user'] ?: 'Sales' }}, nhật ký {{ $g['day'] }}</span></li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
             @if ($counts)
                 <div style="margin-bottom:16px;">
                     @foreach ($counts as $k => $n)

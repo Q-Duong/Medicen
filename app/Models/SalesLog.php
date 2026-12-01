@@ -15,9 +15,9 @@ class SalesLog extends Model
 
     public const KIND_ICONS = ['chat' => 'far fa-comment-dots', 'call' => 'fas fa-phone-alt', 'meeting' => 'fas fa-handshake', 'note' => 'far fa-sticky-note'];
 
-    protected $fillable = ['user_id', 'happened_on', 'kind', 'unit_id', 'customer', 'raw_text', 'images', 'summary', 'important', 'ai_status', 'ai_error'];
+    protected $fillable = ['user_id', 'happened_on', 'kind', 'unit_id', 'customer', 'raw_text', 'phones', 'images', 'summary', 'important', 'ai_status', 'ai_error'];
 
-    protected $casts = ['happened_on' => 'date', 'images' => 'array', 'important' => 'boolean'];
+    protected $casts = ['happened_on' => 'date', 'images' => 'array', 'important' => 'boolean', 'bookings_read_at' => 'datetime'];
 
     /**
      * Nhật ký thêm / sửa / xóa thì bản tóm tắt của ngày đó (sales_digests) không còn đúng: xóa đi để trang hiện "Chưa có" và
@@ -43,6 +43,12 @@ class SalesLog extends Model
     public function unit(): BelongsTo
     {
         return $this->belongsTo(Unit::class);
+    }
+
+    /** Các đợt chụp AI đọc được để lên đơn (sales_log_bookings) */
+    public function bookings(): HasMany
+    {
+        return $this->hasMany(SalesLogBooking::class)->orderBy('position');
     }
 
     public function followups(): HasMany

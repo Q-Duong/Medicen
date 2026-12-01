@@ -100,6 +100,9 @@ class SalesLogTool
             'viec_qua_han' => $open->filter(fn ($f) => $f->due_on && $f->due_on->lt($today))->map($fmt)->values()->all(),
             'viec_hom_nay' => $open->filter(fn ($f) => $f->due_on && $f->due_on->isSameDay($today))->map($fmt)->values()->all(),
             'viec_sap_toi' => $open->filter(fn ($f) => !$f->due_on || $f->due_on->gt($today))->take(20)->map($fmt)->values()->all(),
+            // Đợt chụp trong nhật ký chưa khớp đơn hàng: chưa lên đơn, đơn đã bị xóa mà chưa ghi lý do, khách đổi lịch chưa xử lý
+            'nhat_ky_chua_khop_don' => array_map(fn ($g) => array_intersect_key($g, array_flip(['text', 'customer', 'day', 'user'])),
+                array_slice(app(SalesBookingGaps::class)->list(), 0, 30)),
             // Thao tác của Sales trên web (lên / sửa đơn, giữ chỗ lịch…) từng ngày, tối đa 7 ngày gần nhất — CHỈ giám đốc (SubAdmin) / Admin hỏi
             'thao_tac_tren_web' => $director ? collect(range(0, min(6, $from->diffInDays($to))))->map(fn ($i) => $to->copy()->subDays($i))
                 ->map(fn ($d) => ['ngay' => $d->format('d/m'), 'theo_sales' => app(SalesDay::class)->webActivity($d)])

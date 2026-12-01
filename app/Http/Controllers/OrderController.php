@@ -243,8 +243,14 @@ class OrderController extends Controller
 		return response()->json(\App\Services\OrderFilters::options($request));
 	}
 
-	public function create()
+	public function create(Request $request)
 	{
+		// Mở từ Nhật ký trao đổi khách: điền sẵn bản nháp AI của đợt (chỉ khi form chưa có dữ liệu nhập lại sau lỗi)
+		$dot = (int) $request->query('nhat_ky_dot');
+		if ($dot && ($draft = session('sales_draft.' . $dot)) && !session()->hasOldInput()) {
+			session()->now('_old_input', $draft['input']);
+			session()->now('salesDraft', $draft['meta']);
+		}
 		$getAllUnit = Unit::orderBy('unit_code', 'ASC')->get();
 		return view('pages.admin.order.create')->with(compact('getAllUnit'));
 	}
@@ -369,7 +375,12 @@ class OrderController extends Controller
 			// Sales đồng ý sửa giá các đơn chung nhóm theo hợp đồng (bậc giá theo tổng số ca của nhóm)
 			$repriced = $this->repriceGroup($request, $order);
 			DB::commit();
-			return Redirect::route('order.index')->with('success', 'Thêm đơn hàng thành công' . ($group ? " · nhóm đi chung {$group->code}" : '') . $repriced);
+			$msg = 'Thêm đơn hàng thành công' . ($group ? " · nhóm đi chung {$group->code}" : '') . $repriced;
+			// Lên đơn từ nhật ký trao đổi khách: nối đợt với đơn, ghi Sales đã sửa gì so với AI, mở đợt kế tiếp
+			if ($next = $this->afterSalesDraft($request, $order, $msg)) {
+				return $next;
+			}
+			return Redirect::route('order.index')->with('success', $msg);
 		} catch (\Exception $e) {
 			DB::rollback();
 			return Redirect()->back()->withInput()->with('error', 'Thêm đơn hàng thất bại');
@@ -589,6 +600,51 @@ class OrderController extends Controller
 		return Redirect::route('order.index')->with('success', 'Cập nhật thông tin đơn hàng thành công'
 			. ($group ? " · nhóm đi chung {$group->code}" : '') . $repriced
 			. ($cancelled ? '. Đơn đổi ngày / buổi chụp nên lịch xe cũ (' . \App\Services\Schedule\ScheduleBoard::carLabel($cancelled['car']) . ', TX ' . ($cancelled['driver'] ?: '—') . ') đã được hủy; đơn chuyển về Chưa lên lịch, cần xếp lại.' : ''));
+	}
+
+	/** Đơn vừa lưu từ form điền sẵn của nhật ký trao đổi khách (sales_log_booking_id) */
+	private function afterSalesDraft(Request $request, Order $order, string $msg)
+	{
+		$bid = (int) $request->input('sales_log_booking_id');
+		$booking = $bid ? \App\Models\SalesLogBooking::find($bid) : null;
+		if (!$booking) {
+			return null;
+		}
+		$booking->update(['status' => 'created', 'order_id' => $order->id, 'note' => null, 'resolved_by' => Auth::id(), 'resolved_at' => now()]);
+		DB::table('history_edits')->where('order_id', $order->id)->where('history_action', 'Thêm đơn hàng')
+			->update(['history_action' => 'Thêm đơn hàng (từ nhật ký trao đổi khách #' . $booking->sales_log_id . ')']);
+
+		// Sales đã sửa những ô nào so với bản AI điền sẵn
+		$ai = (array) session()->pull('sales_draft_ai.' . $bid, []);
+		session()->forget('sales_draft.' . $bid);
+		$labels = array_map(fn ($v) => $v[1], \App\Support\OrderFieldLimits::TEXT) + \App\Support\OrderFieldLimits::NUMBER + ['unit_id' => 'Đơn vị'];
+		$money = ['order_cost', 'order_price', 'order_quantity'];
+		$changed = [];
+		foreach ($ai as $f => $v) {
+			if (!isset($labels[$f]) || !$request->has($f)) {
+				continue;
+			}
+			$new = $request->input($f);
+			$a = in_array($f, $money, true) ? (int) preg_replace('/\D/', '', (string) $v) : trim((string) $v);
+			$b = in_array($f, $money, true) ? (int) preg_replace('/\D/', '', (string) $new) : trim((string) $new);
+			if ((string) $a !== (string) $b) {
+				$changed[] = $labels[$f] . (preg_match('/phone|email/i', $f) ? '' : ': ' . mb_strimwidth((string) $a, 0, 40, '…') . ' → ' . mb_strimwidth((string) $b, 0, 40, '…'));
+			}
+		}
+		app(\App\Services\Activity\ActivityRecorder::class)->note('AI điền sẵn từ nhật ký trao đổi khách #' . $booking->sales_log_id
+			. ($changed ? '; Sales sửa: ' . implode(', ', array_slice($changed, 0, 8)) : '; Sales không sửa ô nào'));
+
+		// Đợt kế tiếp trong hàng chờ
+		$queue = array_values(array_diff(array_map('intval', (array) session('sales_draft_queue', [])), [$bid]));
+		$queue = \App\Models\SalesLogBooking::whereIn('id', $queue ?: [0])->whereIn('status', ['pending', 'change'])->pluck('id')->all();
+		session(['sales_draft_queue' => $queue]);
+		if ($queue) {
+			return redirect()->route('sales_logs.draft', $queue[0])->with('success', $msg . ' (#' . $order->id . '). Tiếp theo: đợt còn lại.');
+		}
+		session()->forget('sales_draft_queue');
+		$day = optional(\App\Models\SalesLog::find($booking->sales_log_id))->happened_on;
+
+		return redirect()->route('sales_logs.index', $day ? ['ngay' => $day->toDateString()] : [])->with('success', $msg . ' (#' . $order->id . ') từ nhật ký trao đổi khách.');
 	}
 
 	/**
@@ -841,7 +897,12 @@ class OrderController extends Controller
 			// Sales đồng ý sửa giá các đơn chung nhóm theo hợp đồng (bậc giá theo tổng số ca của nhóm)
 			$repriced = $this->repriceGroup($request, $order);
 			DB::commit();
-			return Redirect::route('order.index')->with('success', 'Thêm đơn hàng thành công' . ($group ? " · nhóm đi chung {$group->code}" : '') . $repriced);
+			$msg = 'Thêm đơn hàng thành công' . ($group ? " · nhóm đi chung {$group->code}" : '') . $repriced;
+			// Lên đơn từ nhật ký trao đổi khách: nối đợt với đơn, ghi Sales đã sửa gì so với AI, mở đợt kế tiếp
+			if ($next = $this->afterSalesDraft($request, $order, $msg)) {
+				return $next;
+			}
+			return Redirect::route('order.index')->with('success', $msg);
 		} catch (\Exception $e) {
 			DB::rollback();
 			return Redirect()->back()->withInput()->with('error', 'Thêm đơn hàng thất bại');
@@ -872,8 +933,14 @@ class OrderController extends Controller
 			}
 		}
 		$orderDetail->delete();
+		// Đơn lên từ nhật ký trao đổi khách: ghi hủy vào nhật ký (Sales tích) hoặc để đợt đó quay về "chưa lên đơn" và nhắc
+		$booking = \App\Services\Sales\SalesBookingGaps::orderDeleted((int) $order_id, $reason, $request->boolean('update_log'));
+		if ($booking) {
+			app(\App\Services\Activity\ActivityRecorder::class)->note($request->boolean('update_log')
+				? 'đã ghi hủy vào nhật ký trao đổi khách #' . $booking->sales_log_id : 'nhật ký trao đổi khách #' . $booking->sales_log_id . ' chưa cập nhật (sẽ nhắc)');
+		}
 
-		return Redirect()->back()->with('success', 'Xóa đơn hàng thành công');
+		return Redirect()->back()->with('success', 'Xóa đơn hàng thành công' . ($booking ? ($request->boolean('update_log') ? ' · đã cập nhật nhật ký trao đổi khách' : ' · đợt này trong nhật ký trao đổi khách sẽ được nhắc lên lại') : ''));
 	}
 
 	public function exportExcel(Request $request)
