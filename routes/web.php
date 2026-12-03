@@ -279,6 +279,7 @@ Route::prefix('admin')->middleware(['auth'])->group(function () {
             Route::get('group-candidates', [OrderController::class, 'groupCandidates'])->name('order.group_candidates');
             Route::get('filter-options', [OrderController::class, 'filterOptions'])->name('order.filter_options');
             Route::get('customer-suggestions', [OrderController::class, 'customerSuggestions'])->name('order.customer_suggestions');
+            Route::get('compare', [OrderController::class, 'compare'])->name('order.compare');
             Route::get('contract-hint', [\App\Http\Controllers\CustomerContractController::class, 'orderHint'])->name('order.contract_hint');
             Route::post('save-copy', [OrderController::class, 'storeCopy'])->name('order.store_copy');
             Route::get('view/{code}', [OrderController::class, 'view'])->name('order.view');

@@ -224,6 +224,7 @@ class SalesLogController extends Controller
             'meta' => [
                 'booking' => $b->id, 'log' => $b->sales_log_id, 'label' => $b->label(), 'customer' => $b->log->customer,
                 'yellow' => $d['yellow'], 'sources' => $d['sources'], 'warnings' => $d['warnings'], 'related' => $d['related'], 'company_suggest' => $d['company_suggest'],
+                'compare' => $d['compare'],
                 'position' => $pos === false ? null : $pos + 1, 'total' => $pos === false ? 1 : $total,
                 'back' => route('sales_logs.index', ['ngay' => $b->log->happened_on->toDateString()]),
             ],

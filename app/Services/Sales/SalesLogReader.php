@@ -163,7 +163,7 @@ sau cuộc gọi) và điền các trường. Không bịa; chỉ dựa vào n�
 - readable: false nếu ảnh mờ / không phải trao đổi với khách.
 - bookings: các ĐỢT CHỤP để lên đơn hàng, chỉ khi khách đặt / chốt lịch chụp hoặc gửi thông tin chụp cụ thể (có ngày hoặc khách nói rõ muốn
   chụp). Chỉ hỏi giá, chưa chốt gì → mảng rỗng. Mỗi NGÀY chụp là một đợt (khách chụp 3 ngày 5, 6, 7/12 → 3 đợt); cùng ngày nhưng khác
-  công ty / khác buổi cũng tách đợt. Mỗi đợt:
+  công ty / khác buổi cũng tách đợt; cùng ngày khách làm cả X-quang và siêu âm thì tách 2 đợt (mỗi dịch vụ một đơn). Mỗi đợt:
   · date YYYY-MM-DD (đổi "thứ 5 tuần sau", "mai"… theo ngày diễn ra; không rõ ngày → ""), session "Cả ngày" | "Sáng" | "Chiều" | "" (không nói),
     time giờ chụp như khách ghi (vd "7h00 - 11h30"), company tên công ty / đơn vị được chụp, address địa chỉ chụp, contact_name tên người
     liên hệ (KHÔNG ghi số điện thoại), quantity số ca của đợt đó (0 nếu không rõ; tổng nhiều ngày mà không chia thì 0),

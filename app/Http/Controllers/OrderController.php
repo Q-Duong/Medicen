@@ -733,6 +733,23 @@ class OrderController extends Controller
 	}
 
 	/** Người liên hệ (họ tên + SĐT) từng dùng ở các đơn cũ của một đơn vị, mới nhất trước (ô chọn trên form lên đơn) */
+	/**
+	 * Form đơn nhập tay (Thêm / Sao chép / Sửa): so các ô đang điền với các đơn cũ cùng đơn vị + công ty + loại dịch vụ,
+	 * kiểm tra tên công ty (khác cách viết, công ty mới với đơn vị, từng đi với đơn vị khác). Chỉ gợi ý.
+	 */
+	public function compare(Request $request, \App\Services\Sales\OrderDraftBuilder $builder)
+	{
+		$unitId = (int) $request->query('unit_id') ?: null;
+		$company = trim((string) $request->query('ord_cty_name'));
+		$exclude = (int) $request->query('exclude') ?: null;
+		$input = (array) $request->query('v', []);
+		$history = $builder->history($unitId, $company, 6, $input['ord_select'] ?? null, $exclude);
+		$cmp = $builder->compare($input, $history, [], [], false);
+		$cc = $company !== '' ? $builder->companyCheckFor($company, $unitId, false, $exclude) : ['warnings' => [], 'suggest' => [], 'yellow_company' => null, 'yellow_unit' => null];
+
+		return response()->json(['compare' => $cmp, 'company' => $cc]);
+	}
+
 	public function customerSuggestions(Request $request)
 	{
 		$unitId = (int) $request->validate(['unit_id' => ['required', 'integer']])['unit_id'];

@@ -143,7 +143,7 @@ return [
 
     // GET không tính là "mở trang" (gọi ngầm từ trang khác)
     'skip_visit_routes' => [
-        'order.group_candidates', 'order.filter_options', 'order.customer_suggestions', 'order.contract_hint', 'contracts.orders', 'notifications.todo',
+        'order.group_candidates', 'order.filter_options', 'order.customer_suggestions', 'order.compare', 'order.contract_hint', 'contracts.orders', 'notifications.todo',
         'assistant.conversations', 'assistant.messages', 'dispatch.refresh', 'dispatch.pending', 'dispatch.order', 'dispatch.week', 'task.load',
         'csrf.token', 'activity.index', 'sales_logs.image', 'debugbar.*', 'ignition.*', 'sanctum.*',
     ],

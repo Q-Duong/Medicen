@@ -967,3 +967,27 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
+
+/* ---------- Khung "So với đơn cũ" (form Thêm / Sao chép / Sửa đơn): đối chiếu các đơn cũ cùng đơn vị + công ty ---------- */
+.oc { margin: 0 0 16px; padding: 12px 14px; border: 1px solid #e6dcc2; border-left: 4px solid #8a6d2b; border-radius: 12px; background: #fdfaf2; font-size: 13.5px; }
+.oc[hidden] { display: none; }
+.oc > summary { cursor: pointer; font-weight: 700; color: #5c4a2a; list-style: none; }
+.oc > summary::-webkit-details-marker { display: none; }
+.oc > summary i { color: #8a6d2b; margin-right: 4px; }
+.oc__sub { font-weight: 400; color: #8a7a55; }
+.oc__warn { margin: 8px 0 0; padding: 7px 10px; border-radius: 8px; background: #fdf1ef; color: #7a1d14; font-size: 13px; }
+.oc__warn--soft { background: #fdf0d9; color: #7a4300; }
+.oc table { width: 100%; margin-top: 8px; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; }
+.oc th, .oc td { padding: 6px 8px; border-top: 1px solid #f0e6cc; text-align: left; vertical-align: top; }
+.oc th { background: #faf3df; font-size: 12px; color: #7a6a45; }
+.oc tr.is-diff td { background: #fff7dd; }
+.oc td:first-child { width: 120px; font-weight: 600; }
+.oc td:last-child { width: 1%; white-space: nowrap; }
+.oc__note { margin-top: 2px; color: #8a7a55; font-size: 12px; }
+.oc__ok { margin: 8px 0 0; color: #1f6b3a; }
+.oc__pick { margin: 4px 6px 0 0; padding: 3px 10px; border: 1px solid #c9a94a; border-radius: 999px; background: #fff; color: #5c4a2a; font-size: 12.5px; cursor: pointer; }
+.oc__pick:hover, .oc__pick.is-on { background: #fff3c4; }
+.oc-diff input:not([type=radio]):not([type=checkbox]), .oc-diff select, .oc-diff textarea, .oc-diff .select2-selection { background: #fff8e1 !important; border-color: #d9b84a !important; }
+.oc-diff__why { margin-top: 4px; font-size: 12px; color: #8a6d2b; }
+@media (max-width: 640px) { .oc table, .oc tbody, .oc tr, .oc td { display: block; width: auto !important; } .oc thead { display: none; } .oc td { border-top: 0; padding: 3px 8px; } .oc tr { border-top: 1px solid #f0e6cc; padding: 6px 0; } }
+

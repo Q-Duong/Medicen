@@ -867,3 +867,133 @@ function filterByCardStatus(status) {
     if (window.jQuery) window.jQuery(form).on('change keyup', '.unit-id, .order_quantity, .order_cost, .order_price', refresh);
     refresh();
 })();
+
+// ==========================================================================
+// Khung "So với đơn cũ" (form Thêm / Sao chép / Sửa đơn, kể cả form AI điền sẵn từ nhật ký):
+// có đơn vị + tên công ty thì đối chiếu từng ô với các đơn cũ cùng đơn vị + công ty + loại dịch vụ (route order.compare),
+// tô ô khác đơn cũ gần nhất, nút "Dùng giá trị cũ", cảnh báo tên công ty. Chỉ gợi ý, không chặn lưu.
+// ==========================================================================
+(function () {
+    const form = document.querySelector('form.order-form[data-compare-url]');
+    if (!form) return;
+    let guard = {};
+    try { guard = JSON.parse(form.dataset.guard || '{}'); } catch (e) { /* */ }
+    const FIELDS = ['customer_name', 'customer_phone', 'customer_address', 'ord_session', 'ord_time', 'ord_select', 'ord_doctor_read', 'ord_film', 'ord_form',
+        'ord_print', 'ord_form_print', 'ord_print_result', 'ord_film_sheet', 'order_warning', 'ord_deliver_results', 'ord_email', 'accountant_distance',
+        'overnight', 'order_all_in_one', 'order_cost', 'order_price', 'order_vat', 'order_percent_discount', 'order_quantity'];
+    const val = (n) => {
+        const radios = form.querySelectorAll('input[type=radio][name="' + n + '"]');
+        if (radios.length) { const r = form.querySelector('input[type=radio][name="' + n + '"]:checked'); return r ? r.value : ''; }
+        const el = form.querySelector('[name="' + n + '"]');
+        return el ? String(el.value ?? '') : '';
+    };
+    const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const box = document.createElement('details');
+    box.className = 'oc';
+    box.hidden = true;
+    form.insertBefore(box, form.firstElementChild ? form.firstElementChild.nextSibling : null);
+
+    function clearMarks() {
+        form.querySelectorAll('.oc-diff').forEach((g) => g.classList.remove('oc-diff'));
+        form.querySelectorAll('.oc-diff__why').forEach((t) => t.remove());
+    }
+    function mark(field, why) {
+        const el = form.querySelector('[name="' + field + '"]');
+        if (!el) return;
+        const g = el.closest('.form-group, .checkout__input');
+        if (!g || g.classList.contains('sd-yellow')) return; // ô đã tô vàng (form AI điền sẵn) thì thôi
+        g.classList.add('oc-diff');
+        const t = document.createElement('div');
+        t.className = 'oc-diff__why';
+        t.textContent = why;
+        g.appendChild(t);
+    }
+    function useOld(field, kind, v) {
+        const radios = form.querySelectorAll('input[type=radio][name="' + field + '"]');
+        if (radios.length) {
+            radios.forEach((r) => { if (r.value === v) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); } });
+            return;
+        }
+        const el = form.querySelector('[name="' + field + '"]');
+        if (!el) return;
+        el.value = kind === 'money' ? Number(v || 0).toLocaleString('vi-VN') : v;
+        if (window.jQuery && el.tagName === 'SELECT') window.jQuery(el).trigger('change');
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    let seq = 0, timer = null, wasOpen = null;
+    function load() {
+        const unit = val('unit_id'), company = val('ord_cty_name').trim();
+        if (!unit || company.length < 3) { box.hidden = true; clearMarks(); return; }
+        const q = new URLSearchParams({ unit_id: unit, ord_cty_name: company });
+        if (guard.mode === 'edit' && guard.id) q.set('exclude', guard.id);
+        FIELDS.forEach((n) => q.set('v[' + n + ']', val(n)));
+        const my = ++seq;
+        fetch(form.dataset.compareUrl + '?' + q.toString(), { headers: { Accept: 'application/json' } })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((j) => { if (j && my === seq) render(j); })
+            .catch(() => {});
+    }
+    function render(j) {
+        const c = j.compare || {}, cc = j.company || {};
+        const rows = c.rows || [];
+        const diffs = rows.filter((r) => r.differ);
+        const empties = rows.filter((r) => r.empty && r.last_raw !== '');
+        // Sửa đơn: chỉ để tham khảo (thu gọn sẵn, không tô ô); Thêm / Sao chép: mở khi có ô khác
+        if (wasOpen === null) wasOpen = guard.mode !== 'edit' && diffs.length > 0;
+        else wasOpen = box.open;
+        let html = '<summary><i class="fas fa-history"></i> So với đơn cũ'
+            + (c.count ? ' <span class="oc__sub">— ' + c.count + ' đơn cùng đơn vị &amp; công ty (gần nhất #' + c.last.id + ', ' + esc(c.last.date) + '): '
+                + diffs.length + ' ô khác' + (empties.length ? ', ' + empties.length + ' ô chưa điền' : '')
+                + (rows.filter((r) => !r.differ && !r.empty).length ? ', ' + rows.filter((r) => !r.differ && !r.empty).length + ' ô các đơn cũ dùng khác nhau' : '') + '</span>'
+                : ' <span class="oc__sub">— chưa có đơn cũ của công ty này ở đơn vị này</span>') + '</summary>';
+        (cc.warnings || []).forEach((w) => { html += '<div class="oc__warn oc__warn--soft">' + esc(w) + '</div>'; });
+        if ((cc.suggest || []).length) {
+            html += '<div style="margin-top:6px">Dùng tên công ty đã có: ' + cc.suggest.map((n) => '<button type="button" class="oc__pick" data-oc-company="' + esc(n) + '">' + esc(n) + '</button>').join('') + '</div>';
+        }
+        if (empties.length) {
+            html += '<div style="margin-top:6px"><button type="button" class="oc__pick" data-oc-fill="1"><i class="fas fa-magic"></i> Điền ' + empties.length + ' ô trống theo đơn cũ #' + c.last.id + '</button></div>';
+        }
+        if (c.count && rows.length) {
+            html += '<table><thead><tr><th>Ô</th><th>Đang điền</th><th>Đơn cũ gần nhất</th><th></th></tr></thead><tbody>'
+                + rows.map((r) => '<tr class="' + (r.differ ? 'is-diff' : '') + '" data-empty="' + (r.empty ? 1 : 0) + '"><td>' + esc(r.label) + '</td><td>' + esc(r.current)
+                    + (r.note ? '<div class="oc__note">' + esc(r.note) + '</div>' : '') + '</td><td>' + esc(r.last)
+                    + (r.spread ? '<div class="oc__note">3 đơn gần nhất: ' + esc(r.spread) + '</div>' : '') + '</td><td>'
+                    + ((r.differ || r.empty) && r.last_raw !== '' ? '<button type="button" class="oc__pick" data-oc-use="' + esc(r.field) + '" data-oc-kind="' + esc(r.kind) + '" data-oc-value="' + esc(r.last_raw) + '">Dùng giá trị cũ</button>' : '')
+                    + '</td></tr>').join('') + '</tbody></table>';
+        } else if (c.count) {
+            html += '<p class="oc__ok">Các ô khớp với đơn cũ gần nhất.</p>';
+        } else {
+            html += '<div class="oc__warn oc__warn--soft">Kiểm tra kỹ hình thức in phim / phiếu, giá, trả kết quả vì chưa có đơn cũ để đối chiếu.</div>';
+        }
+        box.innerHTML = html;
+        box.open = wasOpen;
+        box.hidden = false;
+        clearMarks();
+        if (guard.mode === 'edit') return;
+        if (c.last) diffs.forEach((r) => mark(r.field, 'Khác đơn cũ #' + c.last.id + ': ' + r.last));
+        if (cc.yellow_company) mark('ord_cty_name', cc.yellow_company);
+        if (cc.yellow_unit) mark('unit_id', cc.yellow_unit);
+    }
+    box.addEventListener('click', (e) => {
+        const u = e.target.closest('[data-oc-use]');
+        if (u) { useOld(u.dataset.ocUse, u.dataset.ocKind, u.dataset.ocValue); u.textContent = 'Đã dùng'; u.classList.add('is-on'); schedule(); return; }
+        if (e.target.closest('[data-oc-fill]')) {
+            box.querySelectorAll('tr [data-oc-use]').forEach((b) => {
+                const row = b.closest('tr');
+                if (row && row.dataset.empty === '1') useOld(b.dataset.ocUse, b.dataset.ocKind, b.dataset.ocValue);
+            });
+            schedule();
+            return;
+        }
+        const c = e.target.closest('[data-oc-company]');
+        if (c) { useOld('ord_cty_name', 'text', c.dataset.ocCompany); schedule(); }
+    });
+    const schedule = () => { clearTimeout(timer); timer = setTimeout(load, 600); };
+    form.addEventListener('input', (e) => { if (e.target.name && (e.target.name === 'ord_cty_name' || FIELDS.includes(e.target.name))) schedule(); });
+    form.addEventListener('change', (e) => { if (e.target.name && (e.target.name === 'unit_id' || e.target.name === 'ord_cty_name' || FIELDS.includes(e.target.name))) schedule(); });
+    const start = () => { if (window.jQuery) window.jQuery(form.querySelector('[name=unit_id]')).on('change', schedule); load(); };
+    document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', start) : start();
+})();
+

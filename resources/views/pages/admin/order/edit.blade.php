@@ -37,7 +37,7 @@
                         </div>
                     @endif
                     <div class="position-center">
-                        <form role="form" class="order-form" data-customer-url="{{ route('order.customer_suggestions') }}" action="{{ route('order.update', $order->order_id) }}" method="post"
+                        <form role="form" class="order-form" data-customer-url="{{ route('order.customer_suggestions') }}" data-compare-url="{{ route('order.compare') }}" action="{{ route('order.update', $order->order_id) }}" method="post"
                             enctype="multipart/form-data" id="order-edit-form" data-guard="{{ json_encode($guard, JSON_UNESCAPED_UNICODE) }}"
                             @if ($schedule && !$scheduleKept) data-scheduled="1" data-old-date="{{ $order->ord_start_day }}" data-old-session="{{ trim((string) $order->ord_session) ?: 'Cả ngày' }}"
                                 data-schedule-text="{{ \App\Services\Schedule\ScheduleBoard::carLabel($schedule->car_name) }}, TX {{ $schedule->car_driver_name ?: '—' }}{{ $schedule->car_ktv_name_1 ? ', KTV ' . collect([$schedule->car_ktv_name_1, $schedule->car_ktv_name_2])->filter()->join(', ') : '' }}" @endif>

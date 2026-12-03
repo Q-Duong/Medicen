@@ -69,7 +69,7 @@ class OrderDraftBuilder
         $warnings = [];
 
         // 1. Đơn cũ làm mẫu
-        $template = $unitId ? $this->template($unitId, $b['company'] ?? null) : null;
+        $template = $unitId ? $this->template($unitId, $b['company'] ?? null, $b['service'] ?? null) : null;
         if ($template) {
             foreach (self::FROM_TEMPLATE as $f) {
                 $v = $template->{$f} ?? null;
@@ -115,8 +115,8 @@ class OrderDraftBuilder
         }
 
         // Tên công ty: so với tên trong đơn cũ (dễ sai)
+        // (câu cảnh báo tên công ty hiện ở khung "So với đơn cũ" trên form, cập nhật theo ô đang điền)
         $cc = $this->companyCheck($booking);
-        array_push($warnings, ...$cc['warnings']);
         if ($cc['yellow_company']) {
             $yellow['ord_cty_name'] = $cc['yellow_company'];
         }
@@ -165,6 +165,14 @@ class OrderDraftBuilder
             $yellow[$f] = $why;
         }
 
+        // So với các đơn cũ cùng đơn vị + cùng công ty: ô nào khác đơn gần nhất / các đơn cũ dùng khác nhau → gợi ý cho Sales kiểm tra
+        $compare = $this->compare($input, $this->history($unitId, $input['ord_cty_name'] ?? ($b['company'] ?? null), 6, $input['ord_select'] ?? null), $fromMsg, $sources);
+        foreach ($compare['rows'] as $row) {
+            if ($row['differ'] && !isset($yellow[$row['field']])) {
+                $yellow[$row['field']] = 'Khác đơn cũ #' . $compare['last']['id'] . ': ' . $row['last'];
+            }
+        }
+
         // Ô bắt buộc còn trống
         foreach (self::REQUIRED as $f => $label) {
             if (!isset($yellow[$f]) && (($input[$f] ?? '') === '' || ($input[$f] ?? null) === null || ($f === 'order_quantity' && !$qty))) {
@@ -186,6 +194,7 @@ class OrderDraftBuilder
 
         return ['input' => array_filter($input, fn ($v) => $v !== null), 'yellow' => $yellow, 'sources' => $sources, 'warnings' => $warnings,
             'company_suggest' => $cc['suggest'],
+            'compare' => $compare,
             'template' => $template, 'related' => $this->related($booking)];
     }
 
@@ -224,7 +233,7 @@ class OrderDraftBuilder
      *
      * @return array<int, array{unit_id:int, unit:string, name:string, order_id:int, date:string, score:float, same_text:bool, same_core:bool}>
      */
-    public function companyMatches(?string $company, int $limit = 5): array
+    public function companyMatches(?string $company, int $limit = 5, ?int $excludeOrder = null): array
     {
         $want = $this->norm((string) $company);
         if (mb_strlen($want) < 3) {
@@ -234,6 +243,7 @@ class OrderDraftBuilder
             ->leftJoin('units', 'units.id', '=', 'orders.unit_id')
             ->where('order_details.ord_start_day', '>=', Carbon::today()->subYears(3)->toDateString())
             ->whereNotNull('order_details.ord_cty_name')->where('order_details.ord_cty_name', '!=', '')
+            ->when($excludeOrder, fn ($q) => $q->where('orders.id', '!=', $excludeOrder))
             ->orderByDesc('order_details.ord_start_day')->orderByDesc('orders.id')->limit(6000)
             ->get(['orders.id', 'orders.unit_id', 'units.unit_abbreviation', 'order_details.ord_cty_name', 'order_details.ord_start_day']);
         $wantText = $this->plain((string) $company);
@@ -282,22 +292,27 @@ class OrderDraftBuilder
      */
     public function companyCheck(SalesLogBooking $booking): array
     {
+        return $this->companyCheckFor((string) (($booking->data['company'] ?? null) ?: ''), $booking->log?->unit_id ? (int) $booking->log->unit_id : null, true);
+    }
+
+    /** Như companyCheck, cho form nhập tay (tên công ty / đơn vị đang chọn trên form); $fromMessage: câu chữ theo tin nhắn */
+    public function companyCheckFor(string $company, ?int $unitId, bool $fromMessage = false, ?int $excludeOrder = null): array
+    {
         $out = ['warnings' => [], 'suggest' => [], 'yellow_company' => null, 'yellow_unit' => null];
-        $company = trim((string) (($booking->data['company'] ?? null) ?: ''));
-        $unitId = $booking->log?->unit_id ? (int) $booking->log->unit_id : null;
+        $company = trim($company);
         if ($company === '') {
-            if ($unitId) {
+            if ($unitId && $fromMessage) {
                 $out['warnings'][] = 'Tin nhắn không nêu tên công ty được chụp: form lấy theo đơn cũ, kiểm tra lại.';
                 $out['yellow_company'] = 'Tin nhắn không nêu tên công ty';
             }
 
             return $out;
         }
-        $m = collect($this->companyMatches($company, 6));
+        $m = collect($this->companyMatches($company, 6, $excludeOrder));
         $same = $m->firstWhere('unit_id', $unitId);
         $others = $unitId ? $m->filter(fn ($x) => $x['unit_id'] !== $unitId && $x['score'] >= 80)->values() : collect();
         if ($same && !$same['same_text']) {
-            $out['warnings'][] = 'Tên công ty trong tin nhắn "' . $company . '" khác tên đã dùng ở đơn #' . $same['order_id'] . ' (' . $same['date'] . '): "'
+            $out['warnings'][] = 'Tên công ty ' . ($fromMessage ? 'trong tin nhắn' : 'đang nhập') . ' "' . $company . '" khác tên đã dùng ở đơn #' . $same['order_id'] . ' (' . $same['date'] . '): "'
                 . $same['name'] . '"' . ($same['same_core'] ? ' (chỉ khác cách viết)' : ' (giống ' . (int) $same['score'] . '%)') . ' — chọn đúng tên theo hợp đồng / hóa đơn.';
             $out['suggest'][] = $same['name'];
             $out['yellow_company'] = 'Khác tên ở đơn cũ #' . $same['order_id'] . ': ' . $same['name'];
@@ -325,9 +340,173 @@ class OrderDraftBuilder
         return $out;
     }
 
-    /** Đơn gần nhất của đơn vị, ưu tiên tên công ty giống tin nhắn */
-    private function template(int $unitId, ?string $company): ?object
+    /** Ô đem so với đơn cũ: [tên, loại] (loại: text | money | int | bool | radio | yesno) */
+    private const COMPARE = [
+        'customer_name' => ['Người liên hệ', 'text'], 'customer_phone' => ['SĐT', 'text'],
+        'customer_address' => ['Địa chỉ chụp', 'text'], 'ord_session' => ['Buổi', 'text'], 'ord_time' => ['Giờ chụp', 'text'],
+        'ord_select' => ['Dịch vụ', 'text'], 'ord_doctor_read' => ['Bác sĩ đọc phim', 'radio'], 'ord_film' => ['In phim', 'radio'],
+        'ord_form' => ['Hình thức in phim', 'radio'], 'ord_print' => ['In phiếu', 'radio'], 'ord_form_print' => ['Mẫu phiếu', 'radio'],
+        'ord_print_result' => ['In kết quả', 'radio'], 'ord_film_sheet' => ['Phim & phiếu', 'radio'], 'order_warning' => ['Cảnh báo đơn', 'text'],
+        'ord_deliver_results' => ['Trả kết quả', 'text'], 'ord_email' => ['Email nhận kết quả', 'text'], 'accountant_distance' => ['Số km', 'int'],
+        'overnight' => ['Ở lại đêm', 'yesno'], 'order_all_in_one' => ['Trọn gói', 'yesno'], 'order_cost' => ['Đơn giá', 'money'],
+        'order_vat' => ['VAT', 'text'], 'order_percent_discount' => ['% chiết khấu', 'text'], 'order_quantity' => ['Số ca', 'int'],
+    ];
+
+    /**
+     * So form đang điền với các đơn cũ cùng đơn vị + công ty:
+     *  - differ: khác đơn gần nhất (vd tin nhắn đổi mẫu in, giá hợp đồng khác đơn giá cũ, người liên hệ mới…)
+     *  - spread: 3 đơn gần nhất dùng giá trị khác nhau (vd lần trước IN8X10, lần trước nữa IN12) — để Sales hỏi lại khách
+     * Số ca chỉ báo khi lệch nhiều (±50%) so với trung bình các đơn cũ. Chỉ gợi ý, không chặn.
+     *
+     * @return array{last: ?array{id:int, date:string}, count:int, rows: array}
+     */
+    public function compare(array $input, Collection $history, array $fromMsg = [], array $sources = [], bool $fromMessage = true): array
     {
+        $out = ['last' => null, 'count' => $history->count(), 'rows' => []];
+        if ($history->isEmpty()) {
+            return $out;
+        }
+        $last = $history->first();
+        $out['last'] = ['id' => (int) $last->id, 'date' => Carbon::parse($last->ord_start_day)->format('d/m/Y')];
+        $norm = fn ($kind, $v) => match ($kind) {
+            'money', 'int' => (int) preg_replace('/\D/', '', (string) $v),
+            'yesno' => (int) $v ? 1 : 0,
+            default => trim(preg_replace('/\s+/u', ' ', Str::lower((string) $v))),
+        };
+        $show = function ($field, $kind, $v) {
+            if ($kind === 'money') {
+                return (int) $v ? number_format((int) $v, 0, ',', '.') . ' đ' : '(trống)';
+            }
+            if ($kind === 'yesno') {
+                return (int) $v ? 'Có' : 'Không';
+            }
+            if ($kind === 'radio') {
+                return (string) $v === '' ? 'Trống' : (string) $v;
+            }
+
+            return trim((string) $v) === '' ? '(trống)' : (string) $v;
+        };
+        $why = function ($field) use ($fromMsg, $sources) {
+            return match (true) {
+                in_array($field, ['order_cost', 'order_all_in_one'], true) && str_contains((string) ($sources['price'] ?? ''), 'hợp đồng') => 'theo hợp đồng',
+                in_array($field, ['customer_name', 'customer_phone'], true) && isset($sources['contact']) => 'người liên hệ theo tin nhắn',
+                $field === 'customer_phone' && isset($sources['phone']) => 'SĐT trong đoạn chat',
+                default => 'theo tin nhắn',
+            };
+        };
+        foreach (self::COMPARE as $field => [$label, $kind]) {
+            $cur = $input[$field] ?? null;
+            $vals = $history->map(fn ($r) => ['id' => (int) $r->id, 'v' => $r->{$field} ?? null]);
+            if ($field === 'order_cost') {
+                // Đơn trọn gói không có đơn giá: so theo giá / ca
+                $vals = $history->map(fn ($r) => ['id' => (int) $r->id, 'v' => (int) $r->order_all_in_one && (int) $r->order_quantity
+                    ? (int) round((int) $r->order_price / (int) $r->order_quantity) : (int) $r->order_cost]);
+                if ((int) ($input['order_all_in_one'] ?? 0) && (int) ($input['order_quantity'] ?? 0)) {
+                    $cur = (int) round((int) preg_replace('/\D/', '', (string) ($input['order_price'] ?? 0)) / (int) $input['order_quantity']);
+                }
+                $label = 'Giá / ca';
+            }
+            $lastV = $vals->first()['v'];
+            $row = ['field' => $field, 'label' => $label, 'kind' => $kind, 'current' => $show($field, $kind, $cur), 'last' => $show($field, $kind, $lastV),
+                'last_raw' => $kind === 'money' ? (int) $lastV : (string) ($lastV ?? ''), 'differ' => false, 'empty' => false, 'spread' => null, 'note' => null];
+
+            if ($field === 'order_quantity') {
+                $avg = $vals->avg(fn ($x) => (int) $x['v']);
+                if ($cur && $avg > 0 && abs((int) $cur - $avg) / $avg >= 0.5) {
+                    $row['differ'] = true;
+                    $row['last'] = 'trung bình ' . (int) round($avg) . ' ca (' . $vals->pluck('v')->map(fn ($v) => (int) $v)->implode(', ') . ')';
+                    $row['last_raw'] = '';
+                    $row['note'] = 'Số ca lệch nhiều so với các đơn cũ — hỏi lại khách';
+                    $out['rows'][] = $row;
+                }
+                continue;
+            }
+            // Ô trống ở cả hai thì bỏ qua
+            if (($cur === null || $cur === '') && ($lastV === null || $lastV === '')) {
+                continue;
+            }
+            // Ô đang trống mà đơn cũ có: "chưa điền" (gợi ý điền theo đơn cũ), không tính là khác
+            $empty = ($cur === null || trim((string) $cur) === '' || (in_array($kind, ['money', 'int'], true) && !(int) preg_replace('/\D/', '', (string) $cur)))
+                && !in_array($kind, ['radio', 'yesno'], true);
+            if ($empty) {
+                $row['empty'] = true;
+                $row['note'] = 'Chưa điền';
+                $out['rows'][] = $row;
+                continue;
+            }
+            $row['differ'] = $norm($kind, $cur) !== $norm($kind, $lastV) && !($kind === 'money' && !(int) $cur);
+            if ($row['differ']) {
+                $row['note'] = $fromMessage ? 'Đang điền ' . $why($field) . ', khác đơn cũ gần nhất' : 'Khác đơn cũ gần nhất';
+            }
+            // 3 đơn gần nhất dùng giá trị khác nhau (cách làm gần đây; đơn quá cũ thì bỏ để khỏi nhiễu)
+            $groups = $vals->take(3)->groupBy(fn ($x) => (string) $norm($kind, $x['v']));
+            if ($groups->count() > 1) {
+                $row['spread'] = $groups->map(fn ($g) => $show($field, $kind, $g->first()['v']) . ' (#' . $g->pluck('id')->take(3)->implode(', #') . ($g->count() > 3 ? '…' : '') . ')')->values()->implode(' · ');
+            }
+            if ($row['differ'] || $row['spread']) {
+                $out['rows'][] = $row;
+            }
+        }
+
+        return $out;
+    }
+
+    /** Đơn gần nhất của đơn vị, ưu tiên tên công ty giống tin nhắn */
+    /** Các cột đơn cũ dùng làm mẫu / so sánh */
+    private function orderRows(int $unitId, int $limit)
+    {
+        return DB::table('orders')->join('order_details', 'order_details.id', '=', 'orders.order_detail_id')
+            ->join('customers', 'customers.id', '=', 'orders.customer_id')
+            ->leftJoin('accountants', 'accountants.order_id', '=', 'orders.id')
+            ->where('orders.unit_id', $unitId)
+            ->orderByDesc('order_details.ord_start_day')->orderByDesc('orders.id')->limit($limit)
+            ->get(['orders.id', 'orders.order_cost', 'orders.order_price', 'orders.order_quantity', 'orders.order_vat', 'orders.order_percent_discount',
+                'orders.order_all_in_one', 'orders.order_warning', 'orders.overnight', 'order_details.ord_start_day', 'order_details.ord_session', 'order_details.ord_time',
+                'order_details.ord_cty_name', 'order_details.ord_select', 'order_details.ord_doctor_read', 'order_details.ord_film', 'order_details.ord_form',
+                'order_details.ord_print', 'order_details.ord_form_print', 'order_details.ord_print_result', 'order_details.ord_film_sheet',
+                'order_details.ord_deliver_results', 'order_details.ord_email', 'customers.customer_name', 'customers.customer_phone',
+                'customers.customer_address', 'customers.customer_location', 'accountants.accountant_distance']);
+    }
+
+    /** Các đơn gần nhất của CÙNG đơn vị và CÙNG công ty khám (tên giống từ 80%), mới trước */
+    public function history(?int $unitId, ?string $company, int $limit = 6, ?string $service = null, ?int $excludeOrder = null): Collection
+    {
+        $kind = self::serviceKind($service);
+        $want = $this->norm((string) $company);
+        if (!$unitId || $want === '') {
+            return collect();
+        }
+
+        // Bỏ đơn ghi gộp nhiều công ty trong một tên ("A; B; C") và tên dài gấp đôi trở lên (không phải cùng một công ty)
+        return $this->orderRows($unitId, 300)->filter(function ($r) use ($want, $kind, $excludeOrder) {
+            if ($excludeOrder && (int) $r->id === $excludeOrder) {
+                return false;
+            }
+            $have = $this->norm((string) $r->ord_cty_name);
+            if (preg_match('/[;\n]/u', (string) $r->ord_cty_name) || strlen($have) > 2 * max(1, strlen($want)) + 8) {
+                return false;
+            }
+
+            // Cùng loại dịch vụ (X-quang so với X-quang, siêu âm so với siêu âm)
+            return $this->similar($want, $have) >= 80 && ($kind === null || self::serviceKind($r->ord_select) === $kind);
+        })->take($limit)->values();
+    }
+
+    /** Loại dịch vụ: "sieu_am" | "xquang" (X-quang, đo loãng xương, nhũ ảnh…); null nếu chưa biết */
+    public static function serviceKind(?string $service): ?string
+    {
+        $service = trim((string) $service);
+        if ($service === '') {
+            return null;
+        }
+
+        return str_starts_with(Str::lower(Str::ascii($service)), 'sieu am') ? 'sieu_am' : 'xquang';
+    }
+
+    private function template(int $unitId, ?string $company, ?string $service = null): ?object
+    {
+        // Mặc định X-quang (dịch vụ chính); tin nhắn nói siêu âm thì lấy mẫu đơn siêu âm
+        $kind = self::serviceKind($service) ?? 'xquang';
         $rows = DB::table('orders')->join('order_details', 'order_details.id', '=', 'orders.order_detail_id')
             ->join('customers', 'customers.id', '=', 'orders.customer_id')
             ->leftJoin('accountants', 'accountants.order_id', '=', 'orders.id')
@@ -341,6 +520,10 @@ class OrderDraftBuilder
                 'customers.customer_address', 'customers.customer_location', 'accountants.accountant_distance']);
         if ($rows->isEmpty()) {
             return null;
+        }
+        $sameKind = $rows->filter(fn ($r) => self::serviceKind($r->ord_select) === $kind)->values();
+        if ($sameKind->isNotEmpty()) {
+            $rows = $sameKind;
         }
         $want = $this->norm((string) $company);
         if ($want !== '') {

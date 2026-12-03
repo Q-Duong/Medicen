@@ -28,11 +28,7 @@
             </div>
         @endif
         @foreach ($draft['warnings'] as $w)<div class="sd-note__warn">{{ $w }}</div>@endforeach
-        @if (!empty($draft['company_suggest']))
-            <div class="sd-note__suggest">Dùng tên công ty đã có:
-                @foreach ($draft['company_suggest'] as $n)<button type="button" class="sd-pick" data-sd-company="{{ $n }}">{{ $n }}</button>@endforeach
-            </div>
-        @endif
+        <div class="sd-note__warn sd-note__warn--soft">Khung <b>"So với đơn cũ"</b> trên form đối chiếu từng ô với các đơn cũ cùng đơn vị &amp; công ty, cập nhật khi sửa.</div>
         @if ($draft['yellow'])
             <div class="sd-note__yellow"><span class="sd-swatch"></span> {{ count($draft['yellow']) }} ô tô vàng cần kiểm tra / điền thêm.</div>
         @endif
@@ -45,17 +41,6 @@
             const yellow = @json($draft['yellow']);
             const form = document.querySelector('form.order-form');
             if (!form) return;
-            // Nút "Dùng tên công ty đã có": điền đúng tên như đơn cũ
-            document.querySelectorAll('[data-sd-company]').forEach(function (b) {
-                b.addEventListener('click', function () {
-                    const el = form.querySelector('[name="ord_cty_name"]');
-                    if (!el) return;
-                    el.value = b.dataset.sdCompany;
-                    el.dispatchEvent(new Event('input', { bubbles: true }));
-                    el.dispatchEvent(new Event('change', { bubbles: true }));
-                    document.querySelectorAll('[data-sd-company]').forEach(function (x) { x.classList.toggle('is-on', x === b); });
-                });
-            });
             Object.keys(yellow).forEach(function (name) {
                 const el = form.querySelector('[name="' + name + '"]');
                 if (!el) return;
@@ -91,6 +76,7 @@
         .sd-note__suggest { margin: 8px 0 0 24px; font-size: 13px; color: #4a4843; }
         .sd-pick { margin: 4px 6px 0 0; padding: 3px 10px; border: 1px solid #e0b400; border-radius: 999px; background: #fff; color: #5c4a2a; font-size: 12.5px; cursor: pointer; }
         .sd-pick:hover, .sd-pick.is-on { background: #fff3c4; }
+        .sd-note__warn--soft { background: #f4efe2; color: #5c4a2a; }
         .sd-yellow input, .sd-yellow select, .sd-yellow textarea, .sd-yellow .select2-selection { background: #fff3c4 !important; border-color: #e0b400 !important; }
         .sd-yellow__why { margin-top: 4px; font-size: 12.5px; color: #8a5a00; }
     </style>

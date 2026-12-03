@@ -21,7 +21,7 @@
                 </header>
                 <div class="panel-body">
                     <div class="position-center">
-                        <form role="form" class="order-form" data-customer-url="{{ route('order.customer_suggestions') }}" data-guard="{{ json_encode(['mode' => 'create', 'candidates' => route('order.group_candidates')], JSON_UNESCAPED_SLASHES) }}" action="{{ route('order.store_copy') }}" method="post"
+                        <form role="form" class="order-form" data-customer-url="{{ route('order.customer_suggestions') }}" data-compare-url="{{ route('order.compare') }}" data-guard="{{ json_encode(['mode' => 'create', 'candidates' => route('order.group_candidates')], JSON_UNESCAPED_SLASHES) }}" action="{{ route('order.store_copy') }}" method="post"
                             enctype="multipart/form-data">
                             @csrf
                             <input type="hidden" name="copy_from" value="{{ $order->order_id }}">
