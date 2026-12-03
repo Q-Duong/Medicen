@@ -172,14 +172,9 @@ class DepartmentAgentRunner
         /** @var DepartmentTools $tools */
         $tools = app(config("claude.departments.{$department}.tools"));
 
-        if (time() - $state['started_at'] > config('claude.reply_timeout', 240)) {
-            try {
-                $this->client->beta->sessions->events->send($sessionId, events: [['type' => 'user.interrupt']]);
-            } catch (Throwable) {
-                // đã quá giờ, bỏ qua lỗi khi dừng
-            }
-
-            return ['done' => true, 'error' => 'Trợ lý trả lời quá lâu, đã dừng. Vui lòng hỏi lại ngắn gọn hơn.'];
+        // Chốt chặn: quá giờ 60 giây mà lần poll nào cũng lỗi (không tới được bước kiểm tra cuối) thì dừng hẳn
+        if (time() - $state['started_at'] > config('claude.reply_timeout', 240) + 60) {
+            return $this->timeout($sessionId, $state, []);
         }
 
         // Lấy event từ trước lúc gửi một chút (lệch đồng hồ server ↔ Claude), rồi bỏ qua tới đúng câu hỏi của lượt này
@@ -219,8 +214,19 @@ class DepartmentAgentRunner
 
                 case 'agent.custom_tool_use':
                     if (!in_array($event->id, $state['handled'], true)) {
+                        // Chạy công cụ MỘT lần (lưu kết quả vào trạng thái lượt hỏi); gửi lỗi thì lần poll sau gửi lại đúng kết quả đó,
+                        // không chạy lại công cụ (tránh làm 2 lần việc có thay đổi dữ liệu, vd sửa giá)
+                        $state['results'] ??= [];
+                        if (!isset($state['results'][$event->id])) {
+                            $state['results'][$event->id] = $this->executeTool($tools, $event->name, (array) $event->input, $user);
+                        }
+                        $state['waiting_tool'] = $event->name;
+                        $this->sendToolResult($sessionId, $event->id, $state['results'][$event->id]);
+                        $r = $state['results'][$event->id];
+                        unset($state['results'][$event->id]);
                         $state['handled'][] = $event->id;
-                        $state['tools'][] = $this->runTool($tools, $sessionId, $event->id, $event->name, (array) $event->input, $user);
+                        $state['tools'][] = ['name' => $r['name'], 'input' => $r['input'], 'ok' => $r['ok']];
+                        $state['waiting_tool'] = null;
                     }
                     break;
 
@@ -253,16 +259,61 @@ class DepartmentAgentRunner
             }
         }
 
+        if (time() - $state['started_at'] > config('claude.reply_timeout', 240)) {
+            return $this->timeout($sessionId, $state, $replyParts);
+        }
+
         return ['done' => false];
     }
 
-    private function runTool(DepartmentTools $tools, string $sessionId, string $toolUseId, string $name, array $input, ?User $user): array
+    /**
+     * Quá giờ: dừng trợ lý (không tốn thêm token), ghi log đang chờ gì / đã gọi công cụ nào để biết do lỗi hay câu hỏi nặng.
+     * Trợ lý đã viết được một phần thì trả phần đó (kèm ghi chú) thay vì bỏ hết.
+     */
+    private function timeout(string $sessionId, array $state, array $replyParts): array
+    {
+        try {
+            $this->client->beta->sessions->events->send($sessionId, events: [['type' => 'user.interrupt']]);
+        } catch (Throwable) {
+            // đã quá giờ, bỏ qua lỗi khi dừng
+        }
+        Log::warning('Trợ lý quá giờ', [
+            'session' => $sessionId,
+            'seconds' => time() - $state['started_at'],
+            'dang_cho_cong_cu' => $state['waiting_tool'] ?? null,
+            'ket_qua_chua_gui' => array_keys($state['results'] ?? []),
+            'cong_cu_da_goi' => array_column($state['tools'] ?? [], 'name'),
+            'da_viet' => (bool) $replyParts,
+        ]);
+        $partial = trim(implode("\n\n", $replyParts));
+        if ($partial !== '') {
+            return ['done' => true, 'reply' => $partial . "\n\n---\n_⏱ Trợ lý trả lời quá lâu nên đã dừng; trên đây là phần đã viết được. Hỏi tiếp ngắn gọn hơn (hoặc thu hẹp khoảng ngày / phạm vi) để có câu trả lời đầy đủ._"];
+        }
+
+        return ['done' => true, 'error' => 'Trợ lý trả lời quá lâu, đã dừng. Vui lòng hỏi lại ngắn gọn hơn (hoặc thu hẹp khoảng ngày / phạm vi).'];
+    }
+
+    /** Kết quả tra cứu gửi cho trợ lý dài quá bấy nhiêu ký tự thì cắt (tốn token, chậm) */
+    public const MAX_TOOL_CHARS = 60000;
+
+    /**
+     * Chạy công cụ (không gửi). Kết quả luôn là chuỗi gửi được: ký tự lỗi mã hóa được thay thế (trước đây json_encode trả false
+     * → gửi "false" → Claude từ chối → trợ lý chờ mãi tới hết giờ), quá dài thì cắt kèm ghi chú.
+     *
+     * @return array{name:string, input:array, ok:bool, content:string}
+     */
+    private function executeTool(DepartmentTools $tools, string $name, array $input, ?User $user): array
     {
         try {
             // Thay đổi dữ liệu do công cụ làm được ghi nhật ký, đánh dấu "(qua trợ lý AI)"
             $result = \App\Models\ActivityLog::viaAssistant($name, fn () => $tools->call($name, $input, $user));
-            $content = json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $content = json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR);
             $ok = true;
+            if (!is_string($content) || $content === '') {
+                Log::warning('Claude tool result không đóng gói được', ['tool' => $name, 'error' => json_last_error_msg()]);
+                $content = 'Lỗi khi đóng gói kết quả tra cứu (' . json_last_error_msg() . '). Hãy thử lại với phạm vi hẹp hơn.';
+                $ok = false;
+            }
         } catch (\InvalidArgumentException $e) {
             $content = $e->getMessage();
             $ok = false;
@@ -271,15 +322,34 @@ class DepartmentAgentRunner
             $content = 'Lỗi hệ thống khi tra cứu dữ liệu.';
             $ok = false;
         }
+        $len = mb_strlen($content);
+        if ($len > self::MAX_TOOL_CHARS) {
+            Log::info('Claude tool result bị cắt', ['tool' => $name, 'chars' => $len]);
+            $content = mb_substr($content, 0, self::MAX_TOOL_CHARS)
+                . "\n…[ĐÃ CẮT: kết quả dài " . number_format($len, 0, ',', '.') . ' ký tự, chỉ gửi ' . number_format(self::MAX_TOOL_CHARS, 0, ',', '.')
+                . ' ký tự đầu. Nếu thiếu dữ liệu, gọi lại công cụ với bộ lọc hẹp hơn (khoảng ngày ngắn hơn, một đơn vị / một người…).]';
+        }
 
+        return ['name' => $name, 'input' => $input, 'ok' => $ok, 'content' => $content];
+    }
+
+    private function sendToolResult(string $sessionId, string $toolUseId, array $r): void
+    {
         $this->client->beta->sessions->events->send($sessionId, events: [
             ManagedAgentsUserCustomToolResultEventParams::with(
                 customToolUseID: $toolUseId,
-                content: [['type' => 'text', 'text' => $content]],
-                isError: !$ok,
+                content: [['type' => 'text', 'text' => (string) $r['content']]],
+                isError: !$r['ok'],
             ),
         ]);
+    }
 
-        return ['name' => $name, 'input' => $input, 'ok' => $ok];
+    /** Chạy rồi gửi ngay (chế độ ask() chờ stream) */
+    private function runTool(DepartmentTools $tools, string $sessionId, string $toolUseId, string $name, array $input, ?User $user): array
+    {
+        $r = $this->executeTool($tools, $name, $input, $user);
+        $this->sendToolResult($sessionId, $toolUseId, $r);
+
+        return ['name' => $name, 'input' => $input, 'ok' => $r['ok']];
     }
 }
