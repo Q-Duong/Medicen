@@ -447,6 +447,11 @@ class OrderDraftBuilder
                 $out['rows'][] = $row;
             }
         }
+        // Có dùng được giá trị cũ không: ô chọn (radio, có / không) thì "Trống" cũng là một lựa chọn hợp lệ
+        foreach ($out['rows'] as &$r) {
+            $r['can_use'] = ($r['differ'] || $r['empty']) && ($r['last_raw'] !== '' || in_array($r['kind'], ['radio', 'yesno'], true));
+        }
+        unset($r);
 
         return $out;
     }

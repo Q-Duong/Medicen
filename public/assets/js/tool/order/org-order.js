@@ -922,7 +922,7 @@ function filterByCardStatus(status) {
         el.dispatchEvent(new Event('change', { bubbles: true }));
     }
 
-    let seq = 0, timer = null, wasOpen = null;
+    let seq = 0, timer = null, wasOpen = null, lastId = null;
     function load() {
         const unit = val('unit_id'), company = val('ord_cty_name').trim();
         if (!unit || company.length < 3) { box.hidden = true; clearMarks(); return; }
@@ -937,9 +937,12 @@ function filterByCardStatus(status) {
     }
     function render(j) {
         const c = j.compare || {}, cc = j.company || {};
+        lastId = c.last ? c.last.id : null;
         const rows = c.rows || [];
         const diffs = rows.filter((r) => r.differ);
-        const empties = rows.filter((r) => r.empty && r.last_raw !== '');
+        const empties = rows.filter((r) => r.empty && r.can_use);
+        // "Dùng tất cả giá trị cũ": các ô khác đơn cũ, trừ tiền / số ca (giá hợp đồng, số ca mới thường cố ý khác)
+        const applyAll = rows.filter((r) => r.differ && r.can_use && !['order_cost', 'order_price', 'order_quantity', 'order_all_in_one'].includes(r.field));
         // Sửa đơn: chỉ để tham khảo (thu gọn sẵn, không tô ô); Thêm / Sao chép: mở khi có ô khác
         if (wasOpen === null) wasOpen = guard.mode !== 'edit' && diffs.length > 0;
         else wasOpen = box.open;
@@ -952,15 +955,18 @@ function filterByCardStatus(status) {
         if ((cc.suggest || []).length) {
             html += '<div style="margin-top:6px">Dùng tên công ty đã có: ' + cc.suggest.map((n) => '<button type="button" class="oc__pick" data-oc-company="' + esc(n) + '">' + esc(n) + '</button>').join('') + '</div>';
         }
-        if (empties.length) {
-            html += '<div style="margin-top:6px"><button type="button" class="oc__pick" data-oc-fill="1"><i class="fas fa-magic"></i> Điền ' + empties.length + ' ô trống theo đơn cũ #' + c.last.id + '</button></div>';
+        if (empties.length || applyAll.length) {
+            html += '<div style="margin-top:6px">'
+                + (empties.length ? '<button type="button" class="oc__pick" data-oc-fill="1"><i class="fas fa-magic"></i> Điền ' + empties.length + ' ô trống theo đơn cũ #' + c.last.id + '</button>' : '')
+                + (applyAll.length ? '<button type="button" class="oc__pick" data-oc-all="1"><i class="fas fa-undo-alt"></i> Dùng giá trị cũ cho ' + applyAll.length + ' ô khác</button>' : '')
+                + '</div>';
         }
         if (c.count && rows.length) {
             html += '<table><thead><tr><th>Ô</th><th>Đang điền</th><th>Đơn cũ gần nhất</th><th></th></tr></thead><tbody>'
-                + rows.map((r) => '<tr class="' + (r.differ ? 'is-diff' : '') + '" data-empty="' + (r.empty ? 1 : 0) + '"><td>' + esc(r.label) + '</td><td>' + esc(r.current)
+                + rows.map((r) => '<tr class="' + (r.differ ? 'is-diff' : '') + '" data-empty="' + (r.empty ? 1 : 0) + '" data-all="' + (applyAll.includes(r) ? 1 : 0) + '"><td>' + esc(r.label) + '</td><td>' + esc(r.current)
                     + (r.note ? '<div class="oc__note">' + esc(r.note) + '</div>' : '') + '</td><td>' + esc(r.last)
                     + (r.spread ? '<div class="oc__note">3 đơn gần nhất: ' + esc(r.spread) + '</div>' : '') + '</td><td>'
-                    + ((r.differ || r.empty) && r.last_raw !== '' ? '<button type="button" class="oc__pick" data-oc-use="' + esc(r.field) + '" data-oc-kind="' + esc(r.kind) + '" data-oc-value="' + esc(r.last_raw) + '">Dùng giá trị cũ</button>' : '')
+                    + (r.can_use ? '<button type="button" class="oc__pick" data-oc-use="' + esc(r.field) + '" data-oc-kind="' + esc(r.kind) + '" data-oc-value="' + esc(r.last_raw) + '">Dùng giá trị cũ</button>' : '')
                     + '</td></tr>').join('') + '</tbody></table>';
         } else if (c.count) {
             html += '<p class="oc__ok">Các ô khớp với đơn cũ gần nhất.</p>';
@@ -979,6 +985,20 @@ function filterByCardStatus(status) {
     box.addEventListener('click', (e) => {
         const u = e.target.closest('[data-oc-use]');
         if (u) { useOld(u.dataset.ocUse, u.dataset.ocKind, u.dataset.ocValue); u.textContent = 'Đã dùng'; u.classList.add('is-on'); schedule(); return; }
+        const all = e.target.closest('[data-oc-all]');
+        if (all) {
+            const picks = [...box.querySelectorAll('tr[data-all="1"] [data-oc-use]')];
+            const list = picks.map((b) => '• ' + b.closest('tr').firstElementChild.textContent + ': → ' + b.closest('tr').children[2].childNodes[0].textContent.trim()).join('\n');
+            const go = window.uiConfirm
+                ? window.uiConfirm('Đổi các ô sau về giá trị của đơn cũ #' + (lastId || '') + ' (không đổi tiền, số ca):\n' + list, { title: 'Dùng giá trị cũ', ok: 'Đổi ' + picks.length + ' ô' })
+                : Promise.resolve(window.confirm(list));
+            go.then((ok) => {
+                if (!ok) return;
+                picks.forEach((b) => useOld(b.dataset.ocUse, b.dataset.ocKind, b.dataset.ocValue));
+                schedule();
+            });
+            return;
+        }
         if (e.target.closest('[data-oc-fill]')) {
             box.querySelectorAll('tr [data-oc-use]').forEach((b) => {
                 const row = b.closest('tr');
