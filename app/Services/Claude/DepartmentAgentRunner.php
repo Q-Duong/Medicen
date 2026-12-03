@@ -51,7 +51,7 @@ class DepartmentAgentRunner
      * @param string|null $modeNote Chức năng người dùng đang chọn trong khung chat (gửi kèm để trợ lý biết đang làm việc gì)
      * @return array{reply: string, tools: array<int, array{name: string, input: array, ok: bool}>}
      */
-    public function ask(string $department, string $sessionId, string $text, ?User $user = null, ?string $modeNote = null): array
+    public function ask(string $department, string $sessionId, string $text, ?User $user = null, ?string $modeNote = null, ?string $pageNote = null): array
     {
         /** @var DepartmentTools $tools */
         $tools = app(config("claude.departments.{$department}.tools"));
