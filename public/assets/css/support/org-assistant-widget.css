@@ -68,3 +68,9 @@
     .aw-form textarea { font-size: 16px; } /* iPhone không tự phóng to khi gõ */
 }
 @media print { .aw { display: none !important; } }
+
+/* Nhắc cuộc trò chuyện đã dài */
+.aw-long { margin: 0 10px 6px; padding: 6px 10px; border: 1px solid #ecd9a8; border-radius: 10px; background: #fff8e6; color: #6b4e12; font-size: 12px; line-height: 1.4; }
+.aw-long[hidden] { display: none; }
+.aw-long button { margin-left: 4px; padding: 1px 8px; border: 1px solid #d8b55a; border-radius: 999px; background: #fff; color: #6b4e12; font-size: 11.5px; font-weight: 600; cursor: pointer; }
+

@@ -916,8 +916,27 @@
     }
 
     // Sau khi gửi: ghi nhận cuộc trò chuyện (mới tạo hoặc đang tiếp tục) và đưa lên đầu danh sách
+    // Dòng nhắc: cuộc trò chuyện đã dài → mỗi câu hỏi gửi kèm toàn bộ lịch sử, tốn token hơn; đổi chủ đề nên mở cuộc mới
+    let longHint = null;
+    function updateLongHint(c) {
+        if (!longHint) {
+            longHint = document.createElement('div');
+            longHint.className = 'as-long-hint';
+            longHint.hidden = true;
+            longHint.innerHTML = '<i class="fas fa-info-circle"></i> <span></span> <button type="button" class="as-long-hint__btn">Cuộc trò chuyện mới</button>';
+            longHint.querySelector('button').addEventListener('click', () => newConversation());
+            form.parentNode.insertBefore(longHint, form);
+        }
+        const show = !!(c && c.long && !c.readonly);
+        longHint.hidden = !show;
+        if (show) {
+            longHint.querySelector('span').textContent = 'Cuộc trò chuyện này đã dài (' + c.message_count + ' tin nhắn): mỗi câu hỏi mới phải gửi kèm toàn bộ lịch sử nên chậm và tốn chi phí hơn. Nếu chuyển sang việc khác, hãy mở cuộc trò chuyện mới.';
+        }
+    }
+
     function setConversation(c) {
         if (!c) return;
+        updateLongHint(c);
         const isNew = conversationId !== c.id;
         conversationId = c.id;
         convHeading.textContent = c.title;
@@ -941,6 +960,7 @@
 
     function newConversation() {
         conversationId = null;
+        updateLongHint(null);
         clearThread();
         emptyState.hidden = false;
         chips.classList.remove('is-hidden');
@@ -967,6 +987,7 @@
                 else addNote(m.content, 'msg--error');
             });
             setReadonly(data.conversation);
+            updateLongHint(data.conversation);
             setUrl(conversationId);
             renderList();
             log.style.scrollBehavior = 'auto';

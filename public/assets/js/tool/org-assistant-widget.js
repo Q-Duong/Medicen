@@ -140,8 +140,25 @@
         try { j = await r.json(); } catch (e) { /* trang lỗi */ }
         return { ok: r.ok, status: r.status, data: j };
     }
+    // Dòng nhắc cuộc trò chuyện đã dài (tốn token hơn): đổi chủ đề thì bấm "mới"
+    function longHint(c) {
+        let el = panel.querySelector('.aw-long');
+        if (!el) {
+            el = document.createElement('div');
+            el.className = 'aw-long';
+            el.hidden = true;
+            el.innerHTML = '<span></span> <button type="button">Cuộc trò chuyện mới</button>';
+            el.querySelector('button').addEventListener('click', () => { if (busy) return; setConv(null); load(); input.focus(); });
+            const f = panel.querySelector('[data-aw-form]');
+            f.parentNode.insertBefore(el, f);
+        }
+        const show = !!(c && c.long && !c.readonly);
+        el.hidden = !show;
+        if (show) el.querySelector('span').textContent = 'Cuộc trò chuyện đã dài (' + c.message_count + ' tin nhắn), hỏi tiếp sẽ tốn chi phí hơn. Đổi chủ đề thì mở cuộc mới.';
+    }
     function setConv(id) {
         convId = id;
+        if (!id) longHint(null);
         store.set('conv:' + dept.key, id ? String(id) : null);
     }
     async function load() {
@@ -157,6 +174,7 @@
         if (!msgs.length) empty();
         msgs.forEach((m) => bubble(m.role === 'user' ? 'user' : m.role === 'error' ? 'error' : 'assistant', m.content));
         suggestions(msgs.length === 0);
+        longHint(r.data.conversation);
         if (r.data.conversation && r.data.conversation.pending) { waiting(true); poll(); }
     }
     async function poll() {
@@ -164,6 +182,7 @@
         if (r.ok && r.data.pending) { pollTimer = setTimeout(poll, 1500); return; }
         waiting(false);
         if (r.ok && r.data.done) {
+            longHint(r.data.conversation);
             if (r.data.reply) {
                 bubble('assistant', r.data.reply);
                 if (panel.hidden) dot.hidden = false;

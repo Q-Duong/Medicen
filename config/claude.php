@@ -22,6 +22,10 @@ return [
     // Thời gian tối đa (giây) chờ agent trả lời một câu hỏi
     'reply_timeout' => (int) env('CLAUDE_REPLY_TIMEOUT', 240),
 
+    // Cuộc trò chuyện từ bấy nhiêu tin nhắn / ký tự trở lên: khung chat nhắc "mở cuộc trò chuyện mới khi đổi chủ đề" (tiết kiệm token)
+    'long_conversation_messages' => (int) env('CLAUDE_LONG_CONVERSATION_MESSAGES', 20),
+    'long_conversation_chars' => (int) env('CLAUDE_LONG_CONVERSATION_CHARS', 60000),
+
     // Số ngày giữ lịch sử chat với trợ lý (lệnh assistant:prune chạy mỗi ngày lúc 02:00)
     'history_days' => (int) env('CLAUDE_HISTORY_DAYS', 90),
 

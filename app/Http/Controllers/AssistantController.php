@@ -309,7 +309,14 @@ class AssistantController extends Controller
 
     private function summary(AssistantConversation $c): array
     {
+        // Cuộc trò chuyện dài: mỗi câu hỏi mới gửi kèm toàn bộ lịch sử nên tốn token hơn → nhắc mở cuộc mới khi đổi chủ đề
+        $stat = $c->messages()->reorder()->selectRaw('COUNT(*) AS n, COALESCE(SUM(CHAR_LENGTH(content)), 0) AS chars')->first();
+        $n = (int) ($stat->n ?? 0);
+        $chars = (int) ($stat->chars ?? 0);
+
         return [
+            'long' => $n >= (int) config('claude.long_conversation_messages', 20) || $chars >= (int) config('claude.long_conversation_chars', 60000),
+            'message_count' => $n,
             'id' => $c->id,
             'title' => $c->title,
             'last_message_at' => $c->last_message_at?->toIso8601String(),
