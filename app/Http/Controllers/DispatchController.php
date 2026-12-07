@@ -319,7 +319,11 @@ class DispatchController extends Controller
                         $o = Order::find($order->id);
                         if ($o) {
                             $o->schedule_status = 1;
-                            $o->status_id = (int) $o->order_surcharge === 1 ? 2 : 1;
+                            // Đơn đã chụp (2 số ca, 3 chốt, 4 doanh thu) bị hủy rồi xếp lại xe: giữ nguyên trạng thái,
+                            // không đưa về 1 (trước đây đơn #3487 đã cập nhật số ca bị về 1 → lệch tổng công nợ / lịch KQ)
+                            if (!\App\Services\Schedule\ScheduleCancel::keepsScheduleOnReschedule($o->status_id)) {
+                                $o->status_id = (int) $o->order_surcharge === 1 ? 2 : 1;
+                            }
                             $o->save();
                         }
                     }

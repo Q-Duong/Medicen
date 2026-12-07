@@ -322,7 +322,10 @@ class ScheduleSalesController extends Controller
 
 		$order = Order::findOrFail($request->order_id);
 		$order->schedule_status = 1;
-		$order->status_id = 1;
+		// Đơn đã chụp (2 / 3 / 4) bị hủy rồi xếp lại xe: giữ nguyên trạng thái, không đưa về 1
+		if (!\App\Services\Schedule\ScheduleCancel::keepsScheduleOnReschedule($order->status_id)) {
+			$order->status_id = 1;
+		}
 		$order->save();
 		ScheduleHistory::record((int) $request->order_id, 'Xếp lịch', $car, 'trang đơn hàng');
 
