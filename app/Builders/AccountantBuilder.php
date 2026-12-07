@@ -162,6 +162,8 @@ final class AccountantBuilder extends Builder
             ->join('order_details', 'order_details.id', '=', 'orders.order_detail_id')
             ->whereBetween('order_details.ord_start_day', [$firstDayofThisMonth, $lastDayofThisMonth])
             ->whereBetween('order_details.ord_end_day', [$firstDayofThisMonth, $lastDayofThisMonth])
+            // Đơn phụ thu không hiện trên lịch (tự thành "Đã cập nhật số ca" cho kế toán): không cộng vào tổng số ca của lịch
+            ->where(fn ($q) => $q->where('orders.order_surcharge', 0)->orWhereNull('orders.order_surcharge'))
             ->select(
                 'status_id',
                 'order_quantity',
