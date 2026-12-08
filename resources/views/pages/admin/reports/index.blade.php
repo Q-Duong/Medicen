@@ -298,9 +298,21 @@
                                                 <input type="text" class="item-name" name="items[{{ $index }}][name]" value="{{ $item->name }}"
                                                     @readonly($lock) aria-label="Hạng mục">
                                                 @if ($auto)
+                                                    @php
+                                                        // Báo cáo tháng đang chạy: kèm số dư Sổ VCB đến hôm nay (số dự kiến của dòng vẫn là số dư đầu tháng)
+                                                        $vcbToday = null;
+                                                        if ($auto === 'vcb' && (int) $month === now()->month && (int) $year === now()->year) {
+                                                            $vcbToday = app(\App\Services\Accounting\VcbBook::class)->balanceAt(now());
+                                                        }
+                                                    @endphp
                                                     <a href="{{ $autoUrl }}" class="rp-auto" title="{{ $auto === 'vcb' ? 'Số dư đầu tháng = số dư cuối tháng trước của Sổ VCB chú Lộc. Mở sổ tháng này nếu đã có dòng nhập, chưa có thì mở tháng trước' : 'Dự thu = phần Medicen còn phải thu đến đầu tháng; Đã thu = tiền nhận trong tháng (Công nợ CT)' }}"><i class="fas fa-link"></i> Tự động</a>
                                                 @endif
                                             </div>
+                                            @if ($auto === 'vcb' && $vcbToday !== null)
+                                                <div class="rp-auto-note" title="Số dư đầu tháng + thu − chi đã nhập trong Sổ VCB chú Lộc đến hết hôm nay. Số dự kiến của dòng vẫn là số dư đầu tháng.">
+                                                    Số dư đến hôm nay {{ now()->format('d/m') }}: <b>{{ number_format($vcbToday, 0, ',', '.') }} đ</b>
+                                                </div>
+                                            @endif
                                         </td>
                                         <td class="rp-col-date">
                                             <input type="date" class="date-input expected-date" name="items[{{ $index }}][expected_date]"

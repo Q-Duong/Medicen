@@ -522,6 +522,13 @@
     white-space: nowrap;
 }
 .rp-auto:hover { background: #dbe8fc; }
+/* Báo cáo tháng đang chạy: số dư Sổ VCB đến hôm nay, dưới tên dòng VCB chú Lộc */
+.rp-auto-note {
+    margin: 3px 0 0 22px;
+    color: #73716c;
+    font-size: 12px;
+}
+.rp-auto-note b { color: #2f6fd1; font-weight: 650; }
 /* Dòng đã sửa chưa lưu: vạch vàng bên trái */
 .item-row.is-dirty td:first-child { box-shadow: inset 3px 0 0 #e0a100; }
 
