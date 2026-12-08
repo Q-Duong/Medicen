@@ -29,12 +29,13 @@ class CaseCountCheckTool
             'description' => 'Đối chiếu TỔNG SỐ CA của một tháng giữa Lịch Kết quả (lịch Sales / Kết quả) và trang Công nợ, chỉ ra TỪNG ĐƠN làm lệch và lý do: '
                 . 'đơn chưa cập nhật số ca (trạng thái 1 — kèm dấu hiệu đã điền kết quả nhưng bị hủy / xếp lại xe làm trạng thái về 1), siêu âm (lịch không cộng), '
                 . 'đơn phụ thu (lịch không cộng), đơn kéo dài sang tháng khác, đơn chưa có lịch xe (không hiện ở Công nợ). '
-                . 'Gọi khi người dùng hỏi "sao tổng số ca công nợ lệch với lịch kết quả", "đơn nào làm lệch số ca tháng…".',
+                . 'Gọi khi người dùng hỏi "sao tổng số ca công nợ lệch với lịch kết quả", "đơn nào làm lệch số ca tháng…". Hỏi "chỉ tính X-quang, không tính siêu âm" thì ghi chi_x_quang = true.',
             'input_schema' => [
                 'type' => 'object',
                 'properties' => [
                     'thang' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 12, 'description' => 'Tháng cần đối chiếu (mặc định tháng trước nếu hôm nay ≤ ngày 10, còn lại tháng này)'],
                     'nam' => ['type' => 'integer', 'description' => 'Năm (mặc định năm của tháng đó)'],
+                    'chi_x_quang' => ['type' => 'boolean', 'description' => "true khi người dùng muốn chỉ tính đơn X-quang, không tính siêu âm (\"chỉ X-quang\", \"bỏ siêu âm\"): tổng Công nợ cũng bỏ siêu âm để so cùng phạm vi với Lịch Kết quả"],
                 ],
                 'additionalProperties' => false,
             ],
@@ -52,6 +53,7 @@ class CaseCountCheckTool
         }
         $from = Carbon::create($year, $month, 1)->toDateString();
         $to = Carbon::create($year, $month, 1)->endOfMonth()->toDateString();
+        $xrayOnly = !empty($in["chi_x_quang"]);
 
         // Lịch Kết quả: đúng cách trang lịch cộng tổng số ca
         $schedule = Accountant::getStatistics($from, $to);
@@ -73,6 +75,11 @@ class CaseCountCheckTool
                 'order_details.ord_select', 'order_details.ord_start_day', 'order_details.ord_end_day', 'order_details.ord_cty_name',
                 'units.unit_abbreviation', 'units.unit_name', 'car_ktvs.car_name')
             ->get()->unique('id')->keyBy('id');
+        $debtAll = (int) $debt->sum('order_quantity');
+        if ($xrayOnly) {
+            // Chỉ X-quang: bỏ siêu âm khỏi tổng Công nợ (Lịch Kết quả vốn không cộng siêu âm)
+            $debt = $debt->reject(fn ($o) => in_array($o->ord_select, self::ULTRASOUND, true));
+        }
         $debtTotal = (int) $debt->sum('order_quantity');
 
         $status = DB::table('status')->pluck('status_name', 'id');
@@ -177,20 +184,23 @@ class CaseCountCheckTool
         $explained = array_sum(array_column($out, 'so_ca_lech'));
         $nonUltrasound = $explained - ($out['sieu_am']['so_ca_lech'] ?? 0);
 
-        return [
+        return array_filter([
             'thang' => sprintf('%02d/%d', $month, $year),
+            'pham_vi' => $xrayOnly ? 'Chỉ X-quang (cả hai tổng đều không tính siêu âm)' : 'Tổng Công nợ có cả siêu âm, Lịch Kết quả không tính siêu âm',
             'tong_lich_ket_qua' => (int) $scheduleTotal,
             'tong_cong_no' => $debtTotal,
+            'tong_cong_no_co_sieu_am' => $xrayOnly ? (int) $debtAll : null,
             'chenh_lech' => $debtTotal - (int) $scheduleTotal,
-            'chenh_lech_khong_tinh_sieu_am' => $nonUltrasound,
+            'chenh_lech_khong_tinh_sieu_am' => $xrayOnly ? null : $nonUltrasound,
             'chenh_lech_giai_thich_duoc' => $explained,
             'cach_tinh' => [
                 'lich_ket_qua' => 'Đơn có ngày bắt đầu và kết thúc trong tháng, trạng thái 2 / 3 / 4, không tính siêu âm, không tính đơn phụ thu.',
-                'cong_no' => 'Đơn đang có lịch xe hoặc đơn phụ thu, ngày bắt đầu trong tháng, mọi trạng thái, có cả siêu âm (cột Số ca trên trang Công nợ, lọc theo ngày chụp).',
+                'cong_no' => 'Đơn đang có lịch xe hoặc đơn phụ thu, ngày bắt đầu trong tháng, mọi trạng thái'
+                    . ($xrayOnly ? ', đã bỏ các đơn siêu âm.' : ', có cả siêu âm (cột Số ca trên trang Công nợ, lọc theo ngày chụp).'),
             ],
             'nhom_lech' => $out ?: null,
             'mo_lich_ket_qua' => route('schedules.results.index'),
             'ghi_chu' => $out ? null : 'Hai tổng khớp, không có đơn lệch.',
-        ];
+        ], fn ($v) => $v !== null);
     }
 }
