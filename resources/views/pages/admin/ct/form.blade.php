@@ -121,19 +121,26 @@
                             </div>
                         @endforeach
                         @if ($canEdit)
-                            <h3 class="bk-section-title">Thêm lần thanh toán</h3>
-                            <form method="post" action="{{ route('ct.payments.store', $row) }}" class="bk-form">
-                                @csrf
-                                <label><span>Ngày</span><input type="date" name="paid_on" value="{{ old('paid_on', now()->toDateString()) }}" required></label>
-                                <label><span>Hình thức</span>
-                                    <select name="method">
-                                        @foreach (\App\Models\Accounting\CtPayment::METHODS as $k => $label)<option value="{{ $k }}" @selected(old('method') === $k)>{{ $label }}</option>@endforeach
-                                    </select>
-                                </label>
-                                <label class="is-full"><span>Số tiền</span><input type="text" name="amount" class="is-money" value="{{ old('amount', $row->outstanding > 0 ? $m($row->outstanding) : '') }}" inputmode="numeric" required></label>
-                                <label class="is-full"><span>Ghi chú</span><input type="text" name="note" maxlength="255"></label>
-                                <div class="bk-actions is-full" style="margin-top:0"><button type="button" class="rp-btn" data-details-cancel>Hủy</button> <button class="rp-btn rp-btn--primary" type="submit"><i class="fas fa-plus"></i> Ghi nhận</button></div>
-                            </form>
+                            {{-- Thu gọn, ô số tiền để trống: tránh bấm "Ghi nhận" ngay sau khi tạo kỳ làm kỳ thành đã thanh toán đủ (Á Châu T11/2026) --}}
+                            <details class="ct-pay-add" @if ($errors->any() && old('paid_on')) open @endif>
+                                <summary class="bk-section-title" style="cursor:pointer"><i class="fas fa-plus"></i> Thêm lần thanh toán <small style="font-weight:normal">(chỉ khi bệnh viện đã chuyển tiền)</small></summary>
+                                <form method="post" action="{{ route('ct.payments.store', $row) }}" class="bk-form" style="margin-top:8px"
+                                    data-confirm="Ghi nhận bệnh viện đã thanh toán cho {{ $row->title }}? Chỉ ghi khi tiền đã về tài khoản — số này làm giảm Còn phải thu." data-confirm-ok="Ghi nhận">
+                                    @csrf
+                                    <label><span>Ngày</span><input type="date" name="paid_on" value="{{ old('paid_on', now()->toDateString()) }}" required></label>
+                                    <label><span>Hình thức</span>
+                                        <select name="method">
+                                            @foreach (\App\Models\Accounting\CtPayment::METHODS as $k => $label)<option value="{{ $k }}" @selected(old('method') === $k)>{{ $label }}</option>@endforeach
+                                        </select>
+                                    </label>
+                                    <label class="is-full"><span>Số tiền</span><input type="text" name="amount" class="is-money" value="{{ old('amount') }}" inputmode="numeric" placeholder="Số tiền bệnh viện đã chuyển" required></label>
+                                    @if ($row->outstanding > 0)
+                                        <p class="bk-hint is-full" style="margin:-4px 0 0"><a href="#" data-fill-amount="{{ $m($row->outstanding) }}">Trả đủ: điền {{ $m($row->outstanding) }} đ</a></p>
+                                    @endif
+                                    <label class="is-full"><span>Ghi chú</span><input type="text" name="note" maxlength="255"></label>
+                                    <div class="bk-actions is-full" style="margin-top:0"><button type="button" class="rp-btn" data-details-cancel>Hủy</button> <button class="rp-btn rp-btn--primary" type="submit"><i class="fas fa-plus"></i> Ghi nhận</button></div>
+                                </form>
+                            </details>
                             <p class="bk-hint">Chọn "VCB chú Lộc" thì hệ thống tự thêm dòng thu vào Sổ VCB chú Lộc.</p>
                         @endif
                     </section>
@@ -171,6 +178,15 @@
                 }
             }
             calc();
+            // "Trả đủ": điền số còn phải thu vào ô số tiền (không tự điền sẵn)
+            document.addEventListener('click', (e) => {
+                const a = e.target.closest('[data-fill-amount]');
+                if (!a) return;
+                e.preventDefault();
+                const input = a.closest('form').querySelector('input[name="amount"]');
+                input.value = a.dataset.fillAmount;
+                input.focus();
+            });
         })();
     </script>
 @endpush
