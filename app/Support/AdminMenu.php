@@ -107,7 +107,7 @@ class AdminMenu
         $ai = [];
         if ($admin && count($assistants) > 1) {
             // Admin: 1 mục, vào trang trợ lý (có ô chuyển Sales / Kế toán ở đầu trang)
-            $ai[] = $item('Trợ lý AI', 'fas fa-robot', 'assistant.show', ['department' => array_key_first($assistants)], 'assistant.*', 'Sales, Kế toán');
+            $ai[] = $item('Trợ lý AI', 'fas fa-robot', 'assistant.show', ['department' => array_key_first($assistants)], 'assistant.*', implode(', ', array_map(fn ($t) => trim(str_replace('Trợ lý', '', $t)), $assistants)));
             $ai[0]['active'] = request()->routeIs('assistant.*');
         } else {
             foreach ($assistants as $key => $label) {

@@ -24,9 +24,12 @@
             'poll' => route('assistant.poll', [$key, '__ID__']),
             'messages' => route('assistant.messages', [$key, '__ID__']),
             'page' => route('assistant.show', $key),
-            'suggest' => $awSuggest ?? ($key === 'sales'
-                ? ['Hôm nay còn việc gì với khách?', 'Đơn nào sắp chụp mà chưa xếp xe?', 'Soạn tin nhắc nợ khách quá hạn']
-                : ['Tình hình công nợ hôm nay?', 'Hôm nay Sales làm gì?', 'Dòng tiền 4 tuần tới thế nào?']),
+            'suggest' => $key === 'ket_qua'
+                ? ['Tổng số ca tháng trước sao lệch với công nợ?', 'Tháng này còn đơn nào chưa cập nhật số ca?']
+                : $awSuggest ?? match ($key) {
+                'sales' => ['Hôm nay còn việc gì với khách?', 'Đơn nào sắp chụp mà chưa xếp xe?', 'Soạn tin nhắc nợ khách quá hạn'],
+                default => ['Tình hình công nợ hôm nay?', 'Hôm nay Sales làm gì?', 'Dòng tiền 4 tuần tới thế nào?'],
+            },
         ])->values();
     @endphp
     <link rel="stylesheet" href="{{ versionResource('assets/css/support/assistant-widget.css') }}" type="text/css" />

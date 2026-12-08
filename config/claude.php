@@ -249,6 +249,29 @@ return [
             ],
         ],
 
-        // 'technicians' => [...], 'results' => [...]
+        // Trợ lý bộ phận Kết quả: chỉ đối chiếu số ca Lịch Kết quả / Công nợ (đơn nào chưa cập nhật số ca). Không có tool tiền / lãi.
+        'ket_qua' => [
+            'name' => 'NKL Kết quả',
+            'title' => 'Trợ lý Kết quả',
+            'user_departments' => ['ket_qua'],
+            'description' => 'Trợ lý nội bộ bộ phận Kết quả NKL: đối chiếu số ca Lịch Kết quả với Công nợ, đơn nào chưa cập nhật số ca.',
+            'system_prompt' => resource_path('claude/agents/ket_qua.md'),
+            'skills' => [],
+            'tools' => \App\Services\Claude\Tools\ResultTools::class,
+            'modes' => [
+                'auto' => [
+                    'label' => 'Tự động',
+                    'icon' => 'fas fa-magic',
+                    'placeholder' => 'Vd: tổng số ca tháng 11 sao lệch với công nợ?',
+                    'instruction' => null,
+                    'suggestions' => [
+                        'Tổng số ca tháng trước sao lệch với công nợ?',
+                        'Tháng này còn đơn nào chưa cập nhật số ca?',
+                    ],
+                ],
+            ],
+        ],
+
+        // 'technicians' => [...]
     ],
 ];
