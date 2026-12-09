@@ -128,7 +128,7 @@ class TodoList
         return array_merge([
             $this->item('qty_changed', 'Đơn có số ca thay đổi sau khi cập nhật doanh thu', $qtyChanged,
                 route('accountant.index', ['qty_changed' => 1]), 'urgent', 'Tính lại tiền theo số ca mới hoặc giữ tiền cũ'),
-            $this->item('wait_revenue', 'Đơn đã có số ca thực tế, chờ cập nhật doanh thu', $waitRevenue,
+            $this->item('wait_revenue', 'Đơn đã có số ca thực tế, chờ kế toán nhập số hóa đơn (cập nhật doanh thu)', $waitRevenue,
                 route('accountant.index', ['todo' => 'wait_revenue'])),
             $this->item('debt_overdue', 'Hóa đơn đã xuất quá 45 ngày chưa thanh toán (1 năm gần đây)', $debt45,
                 route('accountant.index', ['todo' => 'overdue']), $debt60 > 0 ? 'urgent' : 'normal', $debt60 > 0 ? "Trong đó {$debt60} đơn quá 60 ngày" : null),

@@ -608,12 +608,12 @@ class AccountantController extends Controller
 			}
 		}
 
-		$revenueFields = ['order_quantity', 'order_cost', 'order_price', 'order_vat', 'order_percent_discount', 'order_discount', 'accountant_amount_paid'];
-		$touchedNames = $client === 2
-			? array_keys($edited)
-			: array_column($formData, 'name');
-		$revenueTouched = (bool) array_intersect($revenueFields, $touchedNames)
-			&& (bool) array_intersect(array_keys($dataForAccountant + $dataForOrder), array_merge($revenueFields, ['order_profit', 'accountant_owe']));
+		// Chỉ khi kế toán NHẬP SỐ HÓA ĐƠN (ô Số HĐ từ trống / khác → có giá trị, kể cả ghi "Không" = không xuất HĐ) đơn mới chuyển
+		// "Đã cập nhật doanh thu" (4). Sửa đơn giá, thành tiền, VAT, chiết khấu, đã thanh toán, ghi chú… thì giữ trạng thái, để đơn
+		// "Đã cập nhật số ca" (2) Sales vẫn sửa giá được trước khi kế toán xuất hóa đơn (trạng thái 4 khóa tiền phía Sales).
+		$newNumber = trim((string) ($dataForAccountant['accountant_number'] ?? ''));
+		$invoiceEntered = array_key_exists('accountant_number', $dataForAccountant) && $newNumber !== ''
+			&& $newNumber !== trim((string) $current('accountant_number'));
 
 		// Giá trị trước khi lưu, để ghi nhật ký thao tác (Lịch sử chỉnh sửa → tab Kế toán)
 		$before = [];
@@ -637,10 +637,9 @@ class AccountantController extends Controller
 				if ($clearQtyFlag) {
 					$order->forceFill(['qty_changed_from' => null, 'qty_changed_at' => null, 'qty_changed_by' => null])->save();
 				}
-				// Chỉ chuyển "Đã cập nhật doanh thu" khi người dùng sửa ô doanh thu (SL, đơn giá, thành tiền, VAT,
-				// chiết khấu, đã thanh toán). Sửa Số HĐ, ghi chú, ngày… thì giữ trạng thái đơn
-				// (trạng thái 2/3/4 được tính công tài xế ở Chấm công, không được đổi oan).
-				if ($setRevenueStatus && $revenueTouched && $order->status_id != 3 && $order->status_id != 4) {
+				// Chỉ chuyển "Đã cập nhật doanh thu" khi kế toán nhập số hóa đơn (xem $invoiceEntered). Sửa các ô khác giữ
+				// trạng thái đơn (trạng thái 2/3/4 được tính công tài xế ở Chấm công, không được đổi oan).
+				if ($setRevenueStatus && $invoiceEntered && $order->status_id != 3 && $order->status_id != 4) {
 					$order->status_id = 4;
 					$order->save();
 				}

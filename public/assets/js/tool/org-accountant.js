@@ -1347,7 +1347,7 @@ $(document).ready(function () {
                     }
                     refreshSaveBar();
                     markRow(row, "saved");
-                    // Máy chủ chỉ chuyển "Đã cập nhật doanh thu" khi sửa ô doanh thu; trang cũ thì luôn đổi như trước
+                    // Máy chủ chỉ chuyển "Đã cập nhật doanh thu" khi kế toán nhập số hóa đơn; trang cũ thì luôn đổi như trước
                     if (res.order_status === undefined || Number(res.order_status) === 4) {
                         row.find(".status-id").html(
                             '<span class="badge badge-primary text-white" style="background-color: #00d0e3">Đã cập nhật doanh thu</span>'
@@ -3078,7 +3078,7 @@ function successMsg(msg) {
  * ========================================================================== */
 (function ($) {
     const LABELS = {
-        wait_revenue: "Đơn đã có số ca thực tế, chờ cập nhật doanh thu",
+        wait_revenue: "Đơn đã có số ca thực tế, chờ nhập số hóa đơn",
         overdue: "Công nợ quá hạn 45 ngày chưa thanh toán (1 năm gần đây)",
     };
     let todo = null;

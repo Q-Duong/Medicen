@@ -41,7 +41,7 @@ class ContractPriceTool
                 'description' => 'SỬA GIÁ đơn ở trang Công nợ (ghi vào dữ liệu thật). CHỈ GỌI SAU KHI kế toán đã đồng ý rõ ràng trong chat với đúng danh sách thay đổi '
                     . 'bạn vừa liệt kê (mã đơn, giá cũ → giá mới). theo = "hop_dong": máy chủ tự tính lại giá theo hợp đồng; theo = "nhap": dùng don_gia_ca '
                     . '(Thành tiền = đơn giá × số ca) hoặc thanh_tien (trọn gói) kế toán đưa. Lưu như kế toán sửa tay trên trang: tính lại chiết khấu, lợi nhuận, '
-                    . 'còn nợ, đơn chuyển "Đã cập nhật doanh thu"; đơn đã chốt không sửa được. Ghi lịch sử chỉnh sửa và nhật ký hoạt động.',
+                    . 'còn nợ, giữ trạng thái đơn (chỉ nhập số hóa đơn mới chuyển "Đã cập nhật doanh thu"); đơn đã chốt không sửa được. Ghi lịch sử chỉnh sửa và nhật ký hoạt động.',
                 'input_schema' => [
                     'type' => 'object',
                     'properties' => [

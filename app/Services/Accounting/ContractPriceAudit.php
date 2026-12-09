@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\DB;
  *    và nhớ 3 giờ theo người dùng, để tool đối chiếu "các đơn đang lọc".
  *  - check(): so Thành tiền từng đơn với giá hợp đồng (ContractPricing::checkOrder — cùng cách tính với gợi ý trên form đơn hàng).
  *  - apply(): sửa giá theo hợp đồng hoặc theo số kế toán đưa, đi qua đúng đường lưu của trang Công nợ
- *    (tính lại Chiết khấu, Lợi nhuận, Còn nợ; đơn chuyển "Đã cập nhật doanh thu"; đơn đã chốt thì không sửa), ghi nhật ký.
+ *    (tính lại Chiết khấu, Lợi nhuận, Còn nợ; giữ trạng thái đơn (chỉ nhập số hóa đơn mới chuyển "Đã cập nhật doanh thu"); đơn đã chốt thì không sửa), ghi nhật ký.
  */
 class ContractPriceAudit
 {
@@ -300,7 +300,7 @@ class ContractPriceAudit
             'da_sua' => $done,
             'so_don_da_sua' => count($done),
             'khong_sua' => $failed ?: null,
-            'ghi_chu' => $done ? 'Đã lưu như kế toán sửa tay ở trang Công nợ: tính lại Chiết khấu, Lợi nhuận, Còn nợ; đơn chuyển "Đã cập nhật doanh thu"; ghi Lịch sử chỉnh sửa và Nhật ký hoạt động. Tải lại trang Công nợ để thấy số mới.' : null,
+            'ghi_chu' => $done ? 'Đã lưu như kế toán sửa tay ở trang Công nợ: tính lại Chiết khấu, Lợi nhuận, Còn nợ; giữ trạng thái đơn (chỉ nhập số hóa đơn mới chuyển "Đã cập nhật doanh thu"); ghi Lịch sử chỉnh sửa và Nhật ký hoạt động. Tải lại trang Công nợ để thấy số mới.' : null,
         ], fn ($v) => $v !== null);
     }
 }
