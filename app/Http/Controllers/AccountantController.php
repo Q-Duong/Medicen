@@ -92,6 +92,7 @@ class AccountantController extends Controller
 		$perPage = 30;
 		$data = $baseQuery
 			->orderBy('ord_start_day', 'ASC')
+			->orderBy('accountants.id', 'ASC') // cùng ngày phải có thứ tự cố định, không thì tải trang sau (cursor) bị sót / lặp dòng
 			->select(
 				'accountants.id',
 				'accountants.order_id',
@@ -989,6 +990,7 @@ class AccountantController extends Controller
 		$perPage = 30;
 		$data = $baseQuery
 			->orderBy('ord_start_day', 'ASC')
+			->orderBy('accountants.id', 'ASC') // cùng ngày phải có thứ tự cố định, không thì tải trang sau (cursor) bị sót / lặp dòng
 			->select(
 				'accountants.id',
 				'accountants.order_id',
@@ -1119,6 +1121,7 @@ class AccountantController extends Controller
 		$perPage = 30;
 		$data = $baseQuery
 			->orderBy('ord_start_day', 'ASC')
+			->orderBy('accountants.id', 'ASC') // cùng ngày phải có thứ tự cố định, không thì tải trang sau (cursor) bị sót / lặp dòng
 			->select(
 				'accountants.id',
 				'accountants.order_id',
