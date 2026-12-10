@@ -276,6 +276,7 @@ class SalesTools implements DepartmentTools
             \App\Services\Sales\SalesLogTool::definition(),
             OrderLookupTool::definition(),
             CaseCountCheckTool::definition(),
+            DebtAuditTool::definition(),
         ];
     }
 
@@ -295,6 +296,7 @@ class SalesTools implements DepartmentTools
             'nhat_ky_sales' => app(\App\Services\Sales\SalesLogTool::class)->call($input, $user),
             'xem_don_hang' => app(OrderLookupTool::class)->call($input),
             'doi_chieu_so_ca' => app(CaseCountCheckTool::class)->call($input),
+            'soat_lech_cong_no' => app(DebtAuditTool::class)->call($input),
             'xem_cong_no' => !empty($input['loc'])
                 ? app(\App\Services\Accountant\DebtList::class)->find((string) $input['loc'], (int) ($input['so_ngay'] ?? 7), trim((string) ($input['tu_khoa'] ?? '')) ?: null)
                 : $this->debts($this->requireString($input, 'tu_khoa')),

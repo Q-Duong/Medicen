@@ -355,6 +355,7 @@ class AccountantTools implements DepartmentTools
             \App\Services\Sales\SalesLogTool::definition(),
             OrderLookupTool::definition(),
             CaseCountCheckTool::definition(),
+            DebtAuditTool::definition(),
             ...ContractPriceTool::definitions(),
             [
                 'name' => 'hoat_dong_nhan_vien',
@@ -419,6 +420,7 @@ class AccountantTools implements DepartmentTools
             'nhat_ky_sales' => app(\App\Services\Sales\SalesLogTool::class)->call($input, $user),
             'xem_don_hang' => app(OrderLookupTool::class)->call($input),
             'doi_chieu_so_ca' => app(CaseCountCheckTool::class)->call($input),
+            'soat_lech_cong_no' => app(DebtAuditTool::class)->call($input),
             'kiem_tra_gia_hop_dong', 'sua_gia_don' => app(ContractPriceTool::class)->call($name, $input, $user),
             'phan_tich_van_hanh' => $this->operations($input),
             'tuoi_no_tien_ket' => $this->aging(),

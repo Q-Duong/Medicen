@@ -47,8 +47,34 @@ const getRowId = (element) => {
 };
 
 // 5. Hàm bật/tắt nút OK dựa trên số lượng checkbox được tick
+// Bộ lọc cột kiểu Excel: tìm không phân biệt dấu / hoa thường; số tiền gõ "1312000" vẫn ra "1.312.000"
+function filterNorm(s) {
+    return String(s == null ? "" : s)
+        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .replace(/đ/g, "d").replace(/Đ/g, "D")
+        .toLowerCase().replace(/\s+/g, " ").trim();
+}
+function filterMatches(text, rawValue, query) {
+    const q = filterNorm(query);
+    if (!q) return true;
+    const t = filterNorm(text);
+    if (t.indexOf(q) > -1) return true;
+    const qd = q.replace(/[.,\s]/g, "");
+    return qd !== "" && (t.replace(/[.,\s]/g, "").indexOf(qd) > -1 || filterNorm(rawValue).replace(/[.,\s]/g, "").indexOf(qd) > -1);
+}
+function filterIsSearching(container) {
+    const v = container.closest(".dropdown-menu").find(".search-in-dropdown").val();
+    return !!(v && v.trim() !== "");
+}
+function filterEscape(v) {
+    return String(v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
 function toggleApplyButton(container) {
-    let checkedCount = container.find(".filter-checkbox:checked").length;
+    // Đang tìm: chỉ tính các dòng đang hiện (Excel chỉ lọc theo kết quả tìm)
+    let checkedCount = filterIsSearching(container)
+        ? container.find(".dropdown-item-checkbox").filter(function () { return this.style.display !== "none"; }).find(".filter-checkbox:checked").length
+        : container.find(".filter-checkbox:checked").length;
     let btnApply = container
         .closest(".dropdown-menu")
         .find(".btn-apply-filter");
@@ -175,8 +201,11 @@ $(document).ready(function () {
             .closest(".dropdown-menu")
             .find(".dropdown-list-container");
 
-        // Toggle tất cả checkbox con
-        container.find(".filter-checkbox").prop("checked", isChecked);
+        // Toggle checkbox con — đang tìm thì chỉ các dòng đang hiện ("Chọn tất cả kết quả tìm" như Excel)
+        (filterIsSearching(container)
+            ? container.find(".dropdown-item-checkbox").filter(function () { return this.style.display !== "none"; }).find(".filter-checkbox")
+            : container.find(".filter-checkbox")
+        ).prop("checked", isChecked);
 
         // Cập nhật nút Apply
         toggleApplyButton(container);
@@ -185,8 +214,11 @@ $(document).ready(function () {
     // 3. Sự kiện khi Bấm checkbox con -> Cập nhật nút "Chọn tất cả"
     $(document).on("change", ".filter-checkbox", function () {
         let container = $(this).closest(".dropdown-list-container");
-        let total = container.find(".filter-checkbox").length;
-        let checked = container.find(".filter-checkbox:checked").length;
+        let scope = filterIsSearching(container)
+            ? container.find(".dropdown-item-checkbox").filter(function () { return this.style.display !== "none"; }).find(".filter-checkbox")
+            : container.find(".filter-checkbox");
+        let total = scope.length;
+        let checked = scope.filter(":checked").length;
         let checkAllBox = container
             .closest(".dropdown-menu")
             .find(".check-all");
@@ -204,51 +236,70 @@ $(document).ready(function () {
         toggleApplyButton(container);
     });
 
-    // 4. Tìm kiếm trong dropdown
-    $(document).on("keyup input", ".search-in-dropdown", function () {
-        let value = $(this).val().toLowerCase();
+    // 4. Tìm kiếm trong dropdown — giống Excel:
+    // - tìm không phân biệt dấu / hoa thường, số tiền gõ liền vẫn khớp;
+    // - mỗi lần đổi chữ tìm, các kết quả tìm được TỰ TICK hết (Excel "Chọn tất cả kết quả tìm"), bấm Lọc = chỉ lấy các kết quả này;
+    // - xóa chữ tìm thì trả lại các ô tick như trước khi tìm;
+    // - đang có bộ lọc thì hiện ô "Thêm vào bộ lọc hiện tại" (vd đang lọc 509, tìm 510, tick ô này → lọc 509 + 510).
+    $(document).on("input", ".search-in-dropdown", function () {
+        let query = $(this).val();
+        let searching = query.trim() !== "";
         let dropdownMenu = $(this).closest(".dropdown-menu");
         let container = dropdownMenu.find(".dropdown-list-container");
         let checkAllBox = dropdownMenu.find(".check-all");
         let checkAllWrapper = checkAllBox.closest("div, label");
+        if (checkAllBox.prop("disabled")) return; // danh sách chỉ 1 giá trị: khóa như cũ
 
-        // 1. Ẩn/Hiện item theo từ khóa
+        // Lưu trạng thái tick trước khi bắt đầu tìm để xóa chữ tìm thì trả lại
+        if (searching && !container.data("pre-search")) {
+            container.data("pre-search", container.find(".filter-checkbox:checked").map(function () { return String(this.value); }).get());
+        }
+
         let items = container.find(".dropdown-item-checkbox");
         items.each(function () {
-            let text = $(this).text().toLowerCase();
-            $(this).toggle(text.indexOf(value) > -1);
+            let cb = $(this).find(".filter-checkbox");
+            let show = filterMatches($(this).text(), cb.val(), query);
+            this.style.display = show ? "flex" : "none";
+            if (searching && show) cb.prop("checked", true);
         });
+        if (!searching) {
+            let pre = container.data("pre-search");
+            if (pre) {
+                container.find(".filter-checkbox").each(function () { $(this).prop("checked", pre.includes(String(this.value))); });
+                container.removeData("pre-search");
+            }
+        }
 
-        // 2. Đếm số lượng item ĐANG HIỂN THỊ
-        let visibleItems = items.filter(":visible");
+        let visibleItems = items.filter(function () { return this.style.display !== "none"; });
         let visibleCount = visibleItems.length;
-
-        // 3. Xử lý hiển thị Check All
         container.find(".empty-search-msg").remove();
+        checkAllWrapper.find(".check-all-text").text(searching ? "(Chọn tất cả kết quả tìm)" : "(Chọn tất cả)");
+        let saved = container.data("saved-values");
+        dropdownMenu.find(".filter-add-wrap").toggle(searching && Array.isArray(saved) && saved.length > 0 && visibleCount > 0);
 
         if (visibleCount === 0) {
             checkAllWrapper.hide();
-            container.append(
-                '<div class="empty-search-msg text-center text-muted p-2">No items match your search.</div>'
-            );
+            container.append('<div class="empty-search-msg text-center text-muted p-2">Không có giá trị nào khớp.</div>');
             checkAllBox.prop("checked", false);
         } else {
             checkAllWrapper.show();
-
-            // 4. Logic bật tắt Check All khi Search
-            // Nếu số lượng ĐÃ TICK trong các dòng ĐANG HIỆN == Tổng số dòng ĐANG HIỆN
-            // -> Bật Check All (Để người dùng biết là đã chọn hết kết quả tìm kiếm)
-            let visibleChecked = visibleItems.find(
-                ".filter-checkbox:checked"
-            ).length;
-
-            if (visibleCount > 0 && visibleCount === visibleChecked) {
-                checkAllBox.prop("checked", true);
-            } else {
-                checkAllBox.prop("checked", false);
-            }
+            let scope = searching ? visibleItems.find(".filter-checkbox") : container.find(".filter-checkbox");
+            checkAllBox.prop("checked", scope.length > 0 && scope.length === scope.filter(":checked").length);
         }
         toggleApplyButton(container);
+    });
+
+    // Enter trong ô tìm = bấm Lọc, Esc = đóng (như Excel)
+    $(document).on("keydown", ".search-in-dropdown", function (e) {
+        let menu = $(this).closest(".dropdown-menu");
+        if (e.key === "Enter") {
+            e.preventDefault();
+            let btn = menu.find(".btn-apply-filter");
+            if (!btn.prop("disabled")) btn.trigger("click");
+        } else if (e.key === "Escape") {
+            e.preventDefault();
+            menu.find(".close-dropdown-btn").trigger("click");
+        }
     });
 
     $(document).on("shown.bs.dropdown", ".dropdown", function () {
@@ -263,6 +314,14 @@ $(document).ready(function () {
         let fieldName = container.data("field");
         let checkAllBox = dropdownMenu.find(".check-all");
         let btnApply = dropdownMenu.find(".btn-apply-filter");
+
+        // Mở lại bộ lọc: bỏ chữ tìm lần trước (Excel mở ra luôn trống ô tìm)
+        dropdownMenu.find(".search-in-dropdown").val("");
+        container.removeData("pre-search");
+        container.find(".empty-search-msg").remove();
+        container.find(".dropdown-item-checkbox").css("display", "flex");
+        checkAllBox.closest("div, label").show().find(".check-all-text").text("(Chọn tất cả)");
+        dropdownMenu.find(".filter-add-wrap").hide().find(".filter-add-current").prop("checked", false);
 
         // -----------------------------------------------------------
         // [BƯỚC 1] GẮN THẺ ĐỊNH DANH (ID) ĐỂ TÌM ĐƯỜNG VỀ
@@ -373,7 +432,7 @@ $(document).ready(function () {
 
                 // ... (Logic format giữ nguyên) ...
                 if (isNullData) {
-                    displayValue = "(Blanks)";
+                    displayValue = "(Trống)";
                     rawValue = "NULL_EMPTY";
                 } else {
                     if (moneyFields.includes(fieldName))
@@ -398,10 +457,10 @@ $(document).ready(function () {
                 // Render Checkbox
                 // Lưu ý: Ta cứ render bình thường, việc disable sẽ xử lý bên dưới
                 html += `<label class="dropdown-item-checkbox" style="display:flex; cursor:pointer;">
-                        <input type="checkbox" value="${rawValue}" class="filter-checkbox" ${
+                        <input type="checkbox" value="${filterEscape(rawValue)}" class="filter-checkbox" ${
                     shouldCheck ? "checked" : ""
                 }> 
-                        ${displayValue}
+                        ${filterEscape(displayValue)}
                      </label>`;
             });
 
@@ -424,7 +483,7 @@ $(document).ready(function () {
                 btnApply
                     .removeClass("btn-primary btn-info")
                     .addClass("btn-secondary");
-                btnApply.html("Apply Filter");
+                btnApply.html("Lọc");
 
                 // 2. Khóa Check All & Checkbox con (Chỉ cho nhìn)
                 checkAllBox.prop("disabled", true).prop("checked", true);
@@ -439,7 +498,7 @@ $(document).ready(function () {
                 btnApply.prop("disabled", false);
                 btnApply.removeAttr("data-locked");
                 btnApply.removeClass("btn-secondary").addClass("btn-primary");
-                btnApply.html("Apply Filter");
+                btnApply.html("Lọc");
 
                 // Reset Checkbox
                 checkAllBox.prop("disabled", false);
@@ -479,7 +538,7 @@ $(document).ready(function () {
                     .attr("data-locked", "true")
                     .addClass("btn-secondary")
                     .removeClass("btn-primary")
-                    .html("Apply Filter");
+                    .html("Lọc");
                 checkAllBox.prop("disabled", true).prop("checked", true);
                 container
                     .find(".filter-checkbox")
@@ -491,7 +550,7 @@ $(document).ready(function () {
                     .removeAttr("data-locked")
                     .addClass("btn-primary")
                     .removeClass("btn-secondary")
-                    .html("Apply Filter");
+                    .html("Lọc");
                 checkAllBox.prop("disabled", false);
                 container.find(".filter-checkbox").prop("disabled", false);
 
@@ -610,15 +669,19 @@ $(document).ready(function () {
             let newValues = [];
 
             if (isSearching) {
-                // [LOGIC SEARCH] CHỈ TÍNH NHỮNG CÁI ĐANG HIỆN (VISIBLE)
-                let visibleCheckboxes = container.find(
-                    ".filter-checkbox:visible:checked"
-                );
-                checkedCount = visibleCheckboxes.length;
-
+                // [LOGIC SEARCH] CHỈ TÍNH NHỮNG CÁI ĐANG HIỆN (kết quả tìm), như Excel
+                let visibleCheckboxes = container.find(".dropdown-item-checkbox")
+                    .filter(function () { return this.style.display !== "none"; })
+                    .find(".filter-checkbox:checked");
                 visibleCheckboxes.each(function () {
                     newValues.push(String($(this).val()));
                 });
+                // "Thêm vào bộ lọc hiện tại": giữ các giá trị đang lọc, cộng thêm kết quả tìm
+                let saved = container.data("saved-values");
+                if (dropdownMenu.find(".filter-add-current").is(":checked") && Array.isArray(saved)) {
+                    newValues = [...new Set([...saved.map(String), ...newValues])];
+                }
+                checkedCount = newValues.length;
             } else {
                 // [LOGIC THƯỜNG] LẤY TẤT CẢ (KỂ CẢ ẨN)
                 let allChecked = container.find(".filter-checkbox:checked");
@@ -635,9 +698,12 @@ $(document).ready(function () {
             if (totalCount === 0) {
                 isSelectAll = true;
             } else if (isSearching) {
-                // Đang search -> Luôn là Lọc (trừ khi không chọn cái nào)
-                if (checkedCount === 0) isSelectAll = true;
-                else isSelectAll = false;
+                // Đang search -> Luôn là Lọc. Không tick kết quả nào thì không làm gì (nút Lọc đã khóa),
+                // KHÔNG được xóa bộ lọc (trước đây đang lọc 509, tìm 510 chưa tick mà bấm Lọc thì mất lọc, hiện tất cả)
+                if (checkedCount === 0) {
+                    return;
+                }
+                isSelectAll = checkedCount === totalCount;
             } else {
                 // Không search -> So sánh số lượng
                 if (checkedCount === totalCount) {

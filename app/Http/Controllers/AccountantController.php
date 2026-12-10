@@ -197,6 +197,7 @@ class AccountantController extends Controller
 			'car_driver_name'                   => 'car_driver_name',
 			'driver_assistance'                 => 'driver_assistance',
 			'unit_abbreviation'                 => 'unit_abbreviation',
+			'unit_name'                         => 'unit_name', // cột Đơn vị ở trang Công nợ – Kết quả (thiếu thì bộ lọc ra "Trống")
 			'order_group'                       => 'order_groups.code',
 			'accountant_month'                  => 'accountants.accountant_month',
 			'accountant_distance'               => 'accountant_distance',
@@ -256,7 +257,44 @@ class AccountantController extends Controller
 			$data = $data->values();
 		}
 
-		return response()->json($data);
+		return response()->json(self::sortFilterOptions($data, $currentField));
+	}
+
+	/**
+	 * Danh sách giá trị của bộ lọc cột, sắp như Excel: số theo giá trị (509 trước 1000, không phải "1000" trước "509" như
+	 * sắp chữ), ngày theo thời gian (cột ngày lưu dạng chữ, lẫn Y-m-d và d/m/Y), chữ theo thứ tự tự nhiên không phân biệt hoa
+	 * thường; ô trống (NULL và chuỗi rỗng) gộp thành MỘT dòng "(Trống)" ở cuối.
+	 */
+	public static function sortFilterOptions($data, string $field): array
+	{
+		$blank = false;
+		$vals = [];
+		foreach ($data as $v) {
+			if ($v === null || trim((string) $v) === '') {
+				$blank = true;
+				continue;
+			}
+			$vals[] = $v;
+		}
+		$dateFields = ['ord_start_day', 'accountant_date', 'accountant_day_payment', 'accountant_discount_day', 'accountant_doctor_date_payment'];
+		if (in_array($field, $dateFields, true)) {
+			$key = function ($v) {
+				$v = trim((string) $v);
+				if (preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $v, $m)) return sprintf('%04d%02d%02d', $m[1], $m[2], $m[3]) . $v;
+				if (preg_match('#^(\d{1,2})/(\d{1,2})/(\d{4})#', $v, $m)) return sprintf('%04d%02d%02d', $m[3], $m[2], $m[1]) . $v;
+				return '99999999' . $v;
+			};
+			usort($vals, fn ($a, $b) => strcmp($key($a), $key($b)));
+		} elseif ($vals && count(array_filter($vals, fn ($v) => is_numeric($v))) === count($vals)) {
+			usort($vals, fn ($a, $b) => (float) $a <=> (float) $b);
+		} else {
+			usort($vals, fn ($a, $b) => strnatcasecmp(trim((string) $a), trim((string) $b)));
+		}
+		if ($blank) {
+			$vals[] = null;
+		}
+
+		return $vals;
 	}
 
 	/** Số đơn đang có số ca đổi sau khi cập nhật doanh thu (chờ kế toán), cho nút lọc trên trang Công nợ */

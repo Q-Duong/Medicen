@@ -26,13 +26,20 @@
                 <label class="sub-label">Filter</label>
                 <div class="search-wrapper mb-2">
                     <i class="fa-solid fa-magnifying-glass search-icon"></i>
-                    <input type="text" class="form-control form-control-sm search-in-dropdown" placeholder="Search">
+                    <input type="text" class="form-control form-control-sm search-in-dropdown" placeholder="Tìm (gõ không dấu cũng được)" autocomplete="off">
                 </div>
 
                 <div class="dropdown-list">
                     <div class=" border-bottom bg-light">
                         <label class="mb-0 font-weight-bold p-2" style="cursor: pointer; display:block;">
-                            <input type="checkbox" class="check-all" checked> (Select All)
+                            <input type="checkbox" class="check-all" checked> <span class="check-all-text">(Chọn tất cả)</span>
+                        </label>
+                    </div>
+
+                    {{-- Như Excel "Add current selection to filter": hiện khi đang tìm mà cột đã có bộ lọc --}}
+                    <div class="filter-add-wrap border-bottom" style="display:none;">
+                        <label class="mb-0 p-2" style="cursor: pointer; display:block; font-size: 12px;">
+                            <input type="checkbox" class="filter-add-current"> Thêm vào bộ lọc hiện tại
                         </label>
                     </div>
 
@@ -43,7 +50,7 @@
 
                 <div class="p-2 border-top text-right bg-light mt-2">
                     <button type="button" class="btn btn-primary btn-sm btn-apply-filter">
-                        Apply Filter
+                        Lọc
                     </button>
                 </div>
             </div>
