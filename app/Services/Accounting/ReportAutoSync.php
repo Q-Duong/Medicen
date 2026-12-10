@@ -13,6 +13,9 @@ use Illuminate\Support\Facades\DB;
  * - 'vcb'            : Tiền hiện có (VCB chú Lộc) = số dư sổ VCB cuối ngày trước tháng X.
  * - 'ct:CODE[:bhyt]' : Dự thu = phần Medicen còn phải thu của bệnh viện tính đến đầu tháng X (mọi kỳ trước),
  *                      Đã thu = tiền bệnh viện trả trong tháng X cho các kỳ đó (cả HDB và VCB chú).
+ * - 'xq:yd' / 'xq:le' : XQ ĐHYD (CS1+CS2) / XQ khách lẻ — CHỈ "Đã thu" lấy tự động = tiền "Đã thanh toán" trên trang Công nợ của
+ *                      các đơn có ô Ngày TT trong tháng X (XqCollections); "Dự thu" kế toán tự điền. Áp dụng từ báo cáo 12/2026
+ *                      (các tháng trước giữ số đã nhập tay).
  * Bệnh viện còn nợ mà báo cáo chưa có dòng thì tự thêm dòng.
  */
 class ReportAutoSync
@@ -26,7 +29,23 @@ class ReportAutoSync
         '- CT Cà Mau' => 'ct:CM',
         '- CT Gò Công' => 'ct:GC',
         '- CT Lagi' => 'ct:LG',
+        '- XQ YD1+2' => 'xq:yd',
+        '- XQ KH lẻ (ước tính)' => 'xq:le',
+        '- XQ KH lẻ' => 'xq:le',
     ];
+
+    /** Dòng XQ tự lấy "Đã thu" từ báo cáo tháng này trở đi */
+    public const XQ_FROM = '2026-12';
+
+    public static function isXq(?string $key): bool
+    {
+        return $key !== null && str_starts_with($key, 'xq:');
+    }
+
+    public static function xqApplies(Report $report): bool
+    {
+        return is_numeric($report->month) && sprintf('%04d-%02d', (int) $report->year, (int) $report->month) >= self::XQ_FROM;
+    }
 
     public function __construct(private CtBook $ct, private VcbBook $vcb)
     {
@@ -35,6 +54,9 @@ class ReportAutoSync
     public function tagDefaults(Report $report): void
     {
         foreach (self::DEFAULT_KEYS as $name => $key) {
+            if (self::isXq($key) && !self::xqApplies($report)) {
+                continue;
+            }
             ReportItem::where('report_id', $report->id)->where('name', $name)->whereNull('auto_key')->update(['auto_key' => $key]);
         }
     }
@@ -48,8 +70,31 @@ class ReportAutoSync
         $end = $start->copy()->endOfMonth();
         $hasCtData = DB::table('ct_receivables')->exists();
 
+        // Báo cáo từ 12/2026 đã tạo trước khi có dòng XQ tự động: gắn khóa theo tên dòng mẫu
+        if (self::xqApplies($report)) {
+            foreach (self::DEFAULT_KEYS as $name => $key) {
+                if (self::isXq($key) && !ReportItem::where('report_id', $report->id)->where('auto_key', $key)->exists()) {
+                    ReportItem::where('report_id', $report->id)->where('name', $name)->whereNull('auto_key')->orderBy('id')->limit(1)->update(['auto_key' => $key]);
+                }
+            }
+        }
+
         DB::transaction(function () use ($report, $start, $end, $hasCtData) {
             $items = ReportItem::where('report_id', $report->id)->whereNotNull('auto_key')->get()->keyBy('auto_key');
+
+            // XQ: chỉ "Đã thu" (theo tháng của ô Ngày TT trên Công nợ); "Dự thu" kế toán tự điền
+            if (self::xqApplies($report)) {
+                $xq = app(XqCollections::class);
+                foreach (['yd', 'le'] as $g) {
+                    if ($items->has('xq:' . $g)) {
+                        $t = $xq->total($start->year, $start->month, $g);
+                        $items['xq:' . $g]->update([
+                            'actual_amount' => $t['amount'],
+                            'actual_date' => $t['last'] ? $t['last']->copy()->setTime(9, 0) : null,
+                        ]);
+                    }
+                }
+            }
 
             // Số dư VCB chú Lộc
             if ($items->has('vcb')) {

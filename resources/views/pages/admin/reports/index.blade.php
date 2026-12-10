@@ -270,6 +270,14 @@
                                         // Dòng lấy số tự động: VCB chú Lộc (Sổ VCB) / CT (Công nợ CT) — chỉ sửa được ngày dự kiến
                                         $auto = $item->auto_key;
                                         $lock = !$canEdit || $auto;
+                                        // Dòng XQ: "Đã thu" tự lấy từ Công nợ (tháng của ô Ngày TT), "Dự thu" kế toán tự điền
+                                        $isXq = \App\Services\Accounting\ReportAutoSync::isXq($auto);
+                                        $xqInfo = null;
+                                        if ($isXq) {
+                                            $xqSvc ??= app(\App\Services\Accounting\XqCollections::class);
+                                            $xqInfo = $xqSvc->total((int) $year, (int) $month, substr($auto, 3));
+                                            $xqBad ??= $xqSvc->unreadable();
+                                        }
                                         // Bấm "Tự động":
                                         // - VCB: sổ VCB tháng đang xem nếu tháng đó đã có dòng nhập (tay / thu CT / file / số dư chốt),
                                         //   chưa có thì mở tháng trước (số dư cuối tháng trước là số đầu kỳ). Khoản cố định tự sinh không tính là "đã cập nhật".
@@ -281,6 +289,8 @@
                                                 ->whereBetween('entry_date', [$cur->toDateString(), $cur->copy()->endOfMonth()->toDateString()])->exists();
                                             $target = $hasEntries ? $cur : $cur->copy()->subMonth();
                                             $autoUrl = route('vcb.index', ['year' => $target->year, 'month' => $target->month]);
+                                        } elseif ($isXq) {
+                                            $autoUrl = route('accountant.index');
                                         } elseif ($auto) {
                                             [, $ctCode, $ctKind] = array_pad(explode(':', $auto), 3, 'thuong');
                                             $ctPartnerIds ??= \App\Models\Accounting\CtPartner::pluck('id', 'code');
@@ -305,9 +315,18 @@
                                                             $vcbToday = app(\App\Services\Accounting\VcbBook::class)->balanceAt(now());
                                                         }
                                                     @endphp
-                                                    <a href="{{ $autoUrl }}" class="rp-auto" title="{{ $auto === 'vcb' ? 'Số dư đầu tháng = số dư cuối tháng trước của Sổ VCB chú Lộc. Mở sổ tháng này nếu đã có dòng nhập, chưa có thì mở tháng trước' : 'Dự thu = phần Medicen còn phải thu đến đầu tháng; Đã thu = tiền nhận trong tháng (Công nợ CT)' }}"><i class="fas fa-link"></i> Tự động</a>
+                                                    <a href="{{ $autoUrl }}" class="rp-auto" title="{{ $isXq ? 'Đã thu = tổng ô Đã thanh toán trên trang Công nợ của các đơn ' . ($auto === 'xq:yd' ? 'BV ĐHYD CS1 + CS2' : 'không phải ĐHYD') . ' có Ngày thanh toán trong tháng này. Dự thu kế toán tự điền.' : ($auto === 'vcb' ? 'Số dư đầu tháng = số dư cuối tháng trước của Sổ VCB chú Lộc. Mở sổ tháng này nếu đã có dòng nhập, chưa có thì mở tháng trước' : 'Dự thu = phần Medicen còn phải thu đến đầu tháng; Đã thu = tiền nhận trong tháng (Công nợ CT)') }}"><i class="fas fa-link"></i> Tự động</a>
                                                 @endif
                                             </div>
+                                            @if ($isXq)
+                                                <div class="rp-auto-note" title="Theo tháng của ô Ngày thanh toán trên trang Công nợ (cả HDB, AGRI, VCB chú Lộc, tiền mặt)">
+                                                    Đã thu tự lấy từ Công nợ: <b>{{ $xqInfo['count'] }}</b> đơn có ngày TT trong tháng
+                                                    @if ($auto === 'xq:le' && $xqBad->isNotEmpty())
+                                                        <br><span style="color:#b45309">⚠ {{ $xqBad->count() }} đơn có tiền đã TT nhưng ô Ngày TT trống / gõ sai, chưa vào tháng nào:
+                                                            {{ $xqBad->take(8)->map(fn ($r) => '#' . $r->id . ' (' . ($r->ngay_raw ?: 'trống') . ')')->implode(', ') }}</span>
+                                                    @endif
+                                                </div>
+                                            @endif
                                             @if ($auto === 'vcb' && $vcbToday !== null)
                                                 <div class="rp-auto-note" title="Số dư đầu tháng + thu − chi đã nhập trong Sổ VCB chú Lộc đến hết hôm nay. Số dự kiến của dòng vẫn là số dư đầu tháng.">
                                                     Số dư đến hôm nay {{ now()->format('d/m') }}: <b>{{ number_format($vcbToday, 0, ',', '.') }} đ</b>
@@ -320,7 +339,7 @@
                                             {!! $badge !!}
                                         </td>
                                         <td class="rp-col-money">
-                                            <input type="text" class="currency-input" inputmode="numeric" value="{{ $item->estimated_amount }}" @readonly($lock) aria-label="Số tiền dự kiến">
+                                            <input type="text" class="currency-input" inputmode="numeric" value="{{ $item->estimated_amount }}" @readonly($lock && !($isXq && $canEdit)) aria-label="Số tiền dự kiến">
                                             <input type="hidden" class="est-input" name="items[{{ $index }}][estimated_amount]" value="{{ $item->estimated_amount }}">
                                         </td>
                                         <td class="rp-col-money">
@@ -333,9 +352,11 @@
                                         </td>
                                         @if ($canEdit)
                                             <td class="rp-col-act">
-                                                @if (!$auto)
+                                                @if (!$auto || $isXq)
                                                 <button type="button" class="rp-icon btn-save-row" title="Lưu dòng này (gửi email báo cập nhật)" aria-label="Lưu dòng"><i class="fas fa-check"></i></button>
+                                                @if (!$auto)
                                                 <button type="button" class="rp-icon rp-icon--danger btn-delete-row" title="Xóa dòng này" aria-label="Xóa dòng"><i class="fas fa-trash-alt"></i></button>
+                                                @endif
                                                 @endif
                                                 <input type="hidden" name="items[{{ $index }}][_delete]" class="delete-flag" value="0">
                                             </td>

@@ -43,7 +43,10 @@ class ReportRepository implements ReportRepositoryInterface
                     // Dòng tự động: chỉ sửa được ngày dự kiến, số tiền lấy từ Sổ VCB / Công nợ CT
                     $auto = ReportItem::where('id', $item['id'])->where('report_id', $reportId)->value('auto_key');
                     if ($auto) {
-                        ReportItem::find($item['id'])?->update(['expected_date' => $item['expected_date'] ?? null]);
+                        // Dòng XQ: kế toán tự điền Dự thu (số tiền dự kiến); Đã thu lấy từ Công nợ theo ngày TT
+                        ReportItem::find($item['id'])?->update(\App\Services\Accounting\ReportAutoSync::isXq($auto)
+                            ? ['expected_date' => $item['expected_date'] ?? null, 'estimated_amount' => $item['estimated_amount'] ?? 0]
+                            : ['expected_date' => $item['expected_date'] ?? null]);
                         continue;
                     }
                     // Sửa qua model (không update hàng loạt) để chỉ dòng thật sự đổi mới được ghi nhật ký
