@@ -256,6 +256,15 @@ final class AccountantBuilder extends Builder
         $todo = $params['todo'] ?? null;
         if ($todo === 'wait_revenue') {
             $query->where('orders.status_id', 2);
+        } elseif ($todo === 'xq_thu' || $todo === 'xq_ngay_sai') {
+            // Mở từ Báo cáo thu chi (dòng XQ): đơn đã thu tiền trong tháng theo ô Ngày TT (đúng các đơn tạo nên số "Đã thu"),
+            // hoặc đơn có tiền đã TT mà ô Ngày TT trống / gõ sai
+            $xq = app(\App\Services\Accounting\XqCollections::class);
+            $rows = $todo === 'xq_ngay_sai'
+                ? $xq->unreadable()
+                : $xq->forMonth((int) ($params['xq_nam'] ?? now()->year), (int) ($params['xq_thang'] ?? now()->month),
+                    in_array($params['xq_nhom'] ?? null, ['yd', 'le'], true) ? $params['xq_nhom'] : null);
+            $query->whereIn('accountants.order_id', $rows->pluck('id')->all() ?: [0]);
         } elseif ($todo === 'overdue') {
             // Nợ = đã có số hóa đơn, chưa thanh toán (đơn chưa xuất HĐ không phải nợ — xem "chưa xuất hóa đơn")
             $query->where('accountants.accountant_status', 0)

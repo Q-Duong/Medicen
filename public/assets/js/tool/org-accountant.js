@@ -1837,6 +1837,7 @@ function getValuesFilterObj() {
     let data = {};
     if (window.accQtyChangedOnly) data.qty_changed = 1;
     if (window.accTodo) data.todo = window.accTodo;
+    if (window.accTodoParams) Object.assign(data, window.accTodoParams);
 
     $(".year-filter, .type-filter").each(function () {
         data[$(this).attr("name")] = $(this).val();
@@ -3148,9 +3149,19 @@ function successMsg(msg) {
         overdue: "Công nợ quá hạn 45 ngày chưa thanh toán (1 năm gần đây)",
     };
     let todo = null;
+    let qs = null;
     try {
-        todo = new URLSearchParams(location.search).get("todo");
+        qs = new URLSearchParams(location.search);
+        todo = qs.get("todo");
     } catch (e) {}
+    // Mở từ Báo cáo thu chi (bấm "Tự động" ở dòng XQ): đơn đã thu trong tháng theo ô Ngày TT / đơn có ngày TT sai
+    if (todo === "xq_thu" && qs) {
+        const p = { xq_thang: qs.get("xq_thang"), xq_nam: qs.get("xq_nam"), xq_nhom: qs.get("xq_nhom") || "" };
+        window.accTodoParams = p;
+        LABELS.xq_thu = "Đơn đã thu tiền tháng " + p.xq_thang + "/" + p.xq_nam + " theo Ngày TT"
+            + (p.xq_nhom === "yd" ? " — XQ YD1+2 (ĐHYD CS1 + CS2)" : p.xq_nhom === "le" ? " — XQ KH lẻ" : "") + " (số Đã thu của Báo cáo thu chi)";
+    }
+    LABELS.xq_ngay_sai = "Đơn có tiền đã thanh toán nhưng ô Ngày TT trống / gõ sai (chưa vào tháng nào của Báo cáo thu chi)";
     if (!todo || !LABELS[todo] || typeof url_update_rows === "undefined") return;
     window.accTodo = todo;
     $(function () {

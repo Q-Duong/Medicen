@@ -290,7 +290,8 @@
                                             $target = $hasEntries ? $cur : $cur->copy()->subMonth();
                                             $autoUrl = route('vcb.index', ['year' => $target->year, 'month' => $target->month]);
                                         } elseif ($isXq) {
-                                            $autoUrl = route('accountant.index');
+                                            // Công nợ lọc sẵn đúng các đơn tạo nên số "Đã thu" của dòng này
+                                            $autoUrl = route('accountant.index', ['todo' => 'xq_thu', 'xq_thang' => (int) $month, 'xq_nam' => (int) $year, 'xq_nhom' => substr($auto, 3)]);
                                         } elseif ($auto) {
                                             [, $ctCode, $ctKind] = array_pad(explode(':', $auto), 3, 'thuong');
                                             $ctPartnerIds ??= \App\Models\Accounting\CtPartner::pluck('id', 'code');
@@ -322,8 +323,8 @@
                                                 <div class="rp-auto-note" title="Theo tháng của ô Ngày thanh toán trên trang Công nợ (cả HDB, AGRI, VCB chú Lộc, tiền mặt)">
                                                     Đã thu tự lấy từ Công nợ: <b>{{ $xqInfo['count'] }}</b> đơn có ngày TT trong tháng
                                                     @if ($auto === 'xq:le' && $xqBad->isNotEmpty())
-                                                        <br><span style="color:#b45309">⚠ {{ $xqBad->count() }} đơn có tiền đã TT nhưng ô Ngày TT trống / gõ sai, chưa vào tháng nào:
-                                                            {{ $xqBad->take(8)->map(fn ($r) => '#' . $r->id . ' (' . ($r->ngay_raw ?: 'trống') . ')')->implode(', ') }}</span>
+                                                        <br><a href="{{ route('accountant.index', ['todo' => 'xq_ngay_sai']) }}" style="color:#b45309" title="Mở Công nợ lọc sẵn các đơn này để sửa ô Ngày TT">⚠ {{ $xqBad->count() }} đơn có tiền đã TT nhưng ô Ngày TT trống / gõ sai, chưa vào tháng nào:
+                                                            {{ $xqBad->take(8)->map(fn ($r) => '#' . $r->id . ' (' . ($r->ngay_raw ?: 'trống') . ')')->implode(', ') }} — <u>mở Công nợ để sửa</u></a>
                                                     @endif
                                                 </div>
                                             @endif
