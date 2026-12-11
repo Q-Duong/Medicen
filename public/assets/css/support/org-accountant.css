@@ -1622,3 +1622,6 @@ body.acc-filling * {
 .acc-pl .acc-pl__go { border-color: #c96442; background: #c96442; color: #fff; }
 .acc-pl .acc-pl__go:hover { border-color: #b4573a; background: #b4573a; color: #fff; }
 .acc-pl .acc-pl__go:disabled { opacity: .45; cursor: not-allowed; }
+
+/* Nút "Bỏ lọc" cạnh Xuất Excel: không có lọc thì ẩn (.acc-btn đặt display nên phải ép) */
+.acc-btn.acc-clearfilter[hidden] { display: none !important; }

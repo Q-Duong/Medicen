@@ -10,6 +10,30 @@ let currentMenu = null;
 const STORAGE_KEY = "accountant_filter_state";
 
 /**
+ * Mở Công nợ từ liên kết lọc sẵn (?todo=… từ Báo cáo thu chi / chuông / Đọc bảng kê, ?qty_changed=1): cất bộ lọc cũ
+ * (cột kiểu Excel, Năm, Loại, Đơn phụ thu) sang khóa riêng và bỏ trống để chỉ hiện đúng nhóm đơn được mở.
+ * Vào lại Công nợ không kèm lọc sẵn (bấm "Bỏ lọc", mở từ menu) → trả lại bộ lọc cũ. Mở tiếp lọc sẵn khác thì vẫn giữ bản cất đầu tiên.
+ */
+const STORAGE_STASH_KEY = STORAGE_KEY + ":truoc_loc_san";
+(function () {
+    let qs;
+    try { qs = new URLSearchParams(location.search); } catch (e) { return; }
+    const preset = !!qs.get("todo") || qs.get("qty_changed") === "1";
+    try {
+        if (preset) {
+            if (localStorage.getItem(STORAGE_STASH_KEY) === null) {
+                localStorage.setItem(STORAGE_STASH_KEY, localStorage.getItem(STORAGE_KEY) || "{}");
+            }
+            localStorage.setItem(STORAGE_KEY, "{}");
+            window.accPresetFilter = true;
+        } else if (localStorage.getItem(STORAGE_STASH_KEY) !== null) {
+            localStorage.setItem(STORAGE_KEY, localStorage.getItem(STORAGE_STASH_KEY));
+            localStorage.removeItem(STORAGE_STASH_KEY);
+        }
+    } catch (e) {}
+})();
+
+/**
  * HELPER FUNCTIONS
  */
 
@@ -171,6 +195,18 @@ $(document).ready(function () {
     // // Lưu ý: Hàm getListAccountant cần sửa nhẹ để nhận tham số filter đầu vào (xem mục 4 bên dưới)
     // getListAccountant(false, savedFilters);
 
+    // Lọc sẵn: Năm / Loại / Đơn phụ thu đang chọn (máy chủ nhớ theo phiên) cất vào bản lưu cũ nếu chưa có, rồi về "Tất cả"
+    if (window.accPresetFilter) {
+        try {
+            const stash = JSON.parse(localStorage.getItem(STORAGE_STASH_KEY) || "{}");
+            $(".year-filter, .type-filter").each(function () {
+                const n = $(this).attr("name");
+                if (n && !(n in stash)) stash[n] = $(this).val();
+                $(this).val("all");
+            });
+            localStorage.setItem(STORAGE_STASH_KEY, JSON.stringify(stash));
+        } catch (e) {}
+    }
     restoreFilterState();
     getListAccountant();
     initForceDateFormat();
@@ -781,6 +817,7 @@ $(document).ready(function () {
                 "accountant_filter_state",
                 JSON.stringify(finalFilters)
             ); // Lưu ý key: params hay state tùy bạn thống nhất
+            if (window.accUpdateClearBtn) window.accUpdateClearBtn();
 
             $(".tbody-content").empty();
             if (typeof getListAccountant === "function") getListAccountant();
@@ -3035,7 +3072,7 @@ function successMsg(msg) {
         const on = !!window.accQtyChangedOnly;
         chip.toggleClass("is-on", on).prop("hidden", !on && count === 0);
         chip.html(on
-            ? '<i class="fa-solid fa-filter"></i> Đang lọc đơn có số ca thay đổi (' + count + ") · <u>Bỏ lọc</u>"
+            ? '<i class="fa-solid fa-filter"></i> Đang lọc đơn có số ca thay đổi (' + count + ") · <u>" + (window.accPresetFilter && !window.accTodo ? "Bỏ lọc, về bộ lọc cũ" : "Bỏ lọc") + "</u>"
             : '<i class="fa-solid fa-triangle-exclamation"></i> ' + count + " đơn có số ca thay đổi sau khi cập nhật doanh thu");
     }
     window.accSetQtyCount = (n) => { count = +n || 0; render(); };
@@ -3043,6 +3080,11 @@ function successMsg(msg) {
     chip.on("click", function () {
         if (window.accPendingSaves && window.accPendingSaves() > 0) {
             toast("Còn dòng đang lưu hoặc chưa lưu được. Bấm \"Lưu lại\" rồi hãy lọc.", "warn");
+            return;
+        }
+        // Mở từ chuông (?qty_changed=1, bộ lọc cũ đang cất): bỏ lọc = về trang Công nợ thường, trả lại bộ lọc cũ
+        if (window.accQtyChangedOnly && window.accPresetFilter && !window.accTodo) {
+            location.href = location.pathname;
             return;
         }
         window.accQtyChangedOnly = !window.accQtyChangedOnly;
@@ -3174,7 +3216,8 @@ function successMsg(msg) {
     window.accTodo = todo;
     $(function () {
         const chip = $('<a class="acc-qtychip is-on" href="' + location.pathname + '"></a>')
-            .html('<i class="fa-solid fa-filter"></i> Đang lọc: ' + LABELS[todo] + " · <u>Bỏ lọc</u>");
+            .attr("title", "Bỏ lọc sẵn, trả lại bộ lọc cột / năm / loại đang dùng trước đó")
+            .html('<i class="fa-solid fa-filter"></i> Đang lọc: ' + LABELS[todo] + " · <u>Bỏ lọc, về bộ lọc cũ</u>");
         const bar = $(".acc-colbar");
         if (bar.length) bar.find(".acc-colbar__info").after(chip);
         else chip.insertBefore("#table-scroll");
@@ -3396,5 +3439,52 @@ $(document).on("input change", "input.accountant_number, input.accountant_date",
             step("pick");
             err("Mất kết nối, thử lại.");
         }
+    });
+})();
+
+/**
+ * Nút "Bỏ lọc" cạnh Xuất Excel: xóa mọi lọc cột kiểu Excel, lọc "Số ca thay đổi" và Đơn phụ thu (giữ Năm / Loại),
+ * khỏi phải đổi Năm hay X-quang / Siêu âm mới xóa được. Chỉ hiện khi đang có lọc. Trang mở từ liên kết lọc sẵn (?todo=…)
+ * thì nút chỉ xóa lọc thêm, vẫn giữ nhóm lọc sẵn (muốn về bộ lọc cũ: nhãn "Đang lọc… · Bỏ lọc, về bộ lọc cũ").
+ */
+(function () {
+    const btn = $('<button type="button" class="acc-btn acc-clearfilter" hidden title="Xóa các lọc theo cột, giữ Năm / Loại"><i class="fa-solid fa-filter-circle-xmark"></i> Bỏ lọc</button>');
+    function active() {
+        let n = 0;
+        try {
+            const obj = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+            Object.keys(obj).forEach((k) => { if (Array.isArray(obj[k]) && obj[k].length) n++; });
+        } catch (e) {}
+        if (window.accQtyChangedOnly) n++;
+        const sur = $("#surcharge-select");
+        if (sur.length && sur.val() && sur.val() !== "all") n++;
+        return n;
+    }
+    function update() {
+        const n = active();
+        btn.prop("hidden", !n).html('<i class="fa-solid fa-filter-circle-xmark"></i> Bỏ lọc' + (n > 1 ? " (" + n + ")" : ""));
+    }
+    window.accUpdateClearBtn = update;
+    $(function () {
+        const anchor = $(".acc-head__actions .btn-export-excel");
+        if (!anchor.length) return;
+        btn.insertBefore(anchor);
+        update();
+        $(document).on("change", ".year-filter, .type-filter", () => setTimeout(update, 0));
+        $(document).on("click", ".acc-qtychip", () => setTimeout(update, 0));
+    });
+    btn.on("click", function () {
+        if (window.accPendingSaves && window.accPendingSaves() > 0) {
+            if (window.accToast) window.accToast("Còn dòng đang lưu hoặc chưa lưu được. Bấm \"Lưu lại\" rồi hãy bỏ lọc.", "warn");
+            return;
+        }
+        $("#surcharge-select").val("all");
+        window.accQtyChangedOnly = false;
+        if (window.accSetQtyCount && window.accQtyCountNow) window.accSetQtyCount(window.accQtyCountNow());
+        resetAllColumnFilters();
+        saveFilterState();
+        $(".tbody-content").empty();
+        getListAccountant();
+        update();
     });
 })();
