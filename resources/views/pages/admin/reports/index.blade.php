@@ -272,6 +272,10 @@
                                         $lock = !$canEdit || $auto;
                                         // Dòng XQ: "Đã thu" tự lấy từ Công nợ (tháng của ô Ngày TT), "Dự thu" kế toán tự điền
                                         $isXq = \App\Services\Accounting\ReportAutoSync::isXq($auto);
+                                        // CT Sa Đéc / Cai Lậy: "Đã thu" = dòng thu Sổ VCB trong tháng, "Dự thu" kế toán tự điền
+                                        $isVcbThu = \App\Services\Accounting\ReportAutoSync::isVcbThu($auto);
+                                        $manualEst = $isXq || $isVcbThu;
+                                        $vcbThuRows = $isVcbThu ? \App\Services\Accounting\ReportAutoSync::vcbThuEntries(substr($auto, 7), \Carbon\Carbon::create((int) $year, (int) $month, 1)) : null;
                                         $xqInfo = null;
                                         if ($isXq) {
                                             $xqSvc ??= app(\App\Services\Accounting\XqCollections::class);
@@ -289,6 +293,8 @@
                                                 ->whereBetween('entry_date', [$cur->toDateString(), $cur->copy()->endOfMonth()->toDateString()])->exists();
                                             $target = $hasEntries ? $cur : $cur->copy()->subMonth();
                                             $autoUrl = route('vcb.index', ['year' => $target->year, 'month' => $target->month]);
+                                        } elseif ($isVcbThu) {
+                                            $autoUrl = route('vcb.index', ['year' => (int) $year, 'month' => (int) $month]);
                                         } elseif ($isXq) {
                                             // Công nợ lọc sẵn đúng các đơn tạo nên số "Đã thu" của dòng này
                                             $autoUrl = route('accountant.index', ['todo' => 'xq_thu', 'xq_thang' => (int) $month, 'xq_nam' => (int) $year, 'xq_nhom' => substr($auto, 3)]);
@@ -316,9 +322,19 @@
                                                             $vcbToday = app(\App\Services\Accounting\VcbBook::class)->balanceAt(now());
                                                         }
                                                     @endphp
-                                                    <a href="{{ $autoUrl }}" class="rp-auto" title="{{ $isXq ? 'Đã thu = tổng ô Đã thanh toán trên trang Công nợ của các đơn ' . ($auto === 'xq:yd' ? 'BV ĐHYD CS1 + CS2' : 'không phải ĐHYD') . ' có Ngày thanh toán trong tháng này. Dự thu kế toán tự điền.' : ($auto === 'vcb' ? 'Số dư đầu tháng = số dư cuối tháng trước của Sổ VCB chú Lộc. Mở sổ tháng này nếu đã có dòng nhập, chưa có thì mở tháng trước' : 'Dự thu = phần Medicen còn phải thu đến đầu tháng; Đã thu = tiền nhận trong tháng (Công nợ CT)') }}"><i class="fas fa-link"></i> Tự động</a>
+                                                    <a href="{{ $autoUrl }}" class="rp-auto" title="{{ $isVcbThu ? 'Đã thu = tổng tiền thu các dòng Sổ VCB chú Lộc trong tháng có nội dung bắt đầu bằng &quot;CT ' . (\App\Services\Accounting\ReportAutoSync::VCB_THU[substr($auto, 7)][0] ?? '') . '&quot; (ô Nội dung Sổ VCB có gợi ý). Dự thu kế toán tự điền.' : ($isXq ? 'Đã thu = tổng ô Đã thanh toán trên trang Công nợ của các đơn ' . ($auto === 'xq:yd' ? 'BV ĐHYD CS1 + CS2' : 'không phải ĐHYD') . ' có Ngày thanh toán trong tháng này. Dự thu kế toán tự điền.' : ($auto === 'vcb' ? 'Số dư đầu tháng = số dư cuối tháng trước của Sổ VCB chú Lộc. Mở sổ tháng này nếu đã có dòng nhập, chưa có thì mở tháng trước' : 'Dự thu = phần Medicen còn phải thu đến đầu tháng; Đã thu = tiền nhận trong tháng (Công nợ CT)')) }}"><i class="fas fa-link"></i> Tự động</a>
                                                 @endif
                                             </div>
+                                            @if ($isVcbThu)
+                                                <div class="rp-auto-note" title="Nhập tiền bệnh viện chuyển vào Sổ VCB chú Lộc, nội dung bắt đầu bằng CT + tên bệnh viện, gõ ct để chọn gợi ý (vd: CT {{ \App\Services\Accounting\ReportAutoSync::VCB_THU[substr($auto, 7)][0] ?? '' }} T11/2026)">
+                                                    Đã thu tự lấy từ Sổ VCB:
+                                                    @forelse ($vcbThuRows as $e)
+                                                        {{ \Carbon\Carbon::parse($e->entry_date)->format('d/m') }} "{{ $e->description }}" <b>{{ number_format($e->thu, 0, ',', '.') }}</b>@if (!$loop->last); @endif
+                                                    @empty
+                                                        chưa có dòng thu nào trong tháng
+                                                    @endforelse
+                                                </div>
+                                            @endif
                                             @if ($isXq)
                                                 <div class="rp-auto-note" title="Theo tháng của ô Ngày thanh toán trên trang Công nợ (cả HDB, AGRI, VCB chú Lộc, tiền mặt)">
                                                     Đã thu tự lấy từ Công nợ: <b>{{ $xqInfo['count'] }}</b> đơn có ngày TT trong tháng
@@ -340,7 +356,7 @@
                                             {!! $badge !!}
                                         </td>
                                         <td class="rp-col-money">
-                                            <input type="text" class="currency-input" inputmode="numeric" value="{{ $item->estimated_amount }}" @readonly($lock && !($isXq && $canEdit)) aria-label="Số tiền dự kiến">
+                                            <input type="text" class="currency-input" inputmode="numeric" value="{{ $item->estimated_amount }}" @readonly($lock && !($manualEst && $canEdit)) aria-label="Số tiền dự kiến">
                                             <input type="hidden" class="est-input" name="items[{{ $index }}][estimated_amount]" value="{{ $item->estimated_amount }}">
                                         </td>
                                         <td class="rp-col-money">
@@ -353,7 +369,7 @@
                                         </td>
                                         @if ($canEdit)
                                             <td class="rp-col-act">
-                                                @if (!$auto || $isXq)
+                                                @if (!$auto || $manualEst)
                                                 <button type="button" class="rp-icon btn-save-row" title="Lưu dòng này (gửi email báo cập nhật)" aria-label="Lưu dòng"><i class="fas fa-check"></i></button>
                                                 @if (!$auto)
                                                 <button type="button" class="rp-icon rp-icon--danger btn-delete-row" title="Xóa dòng này" aria-label="Xóa dòng"><i class="fas fa-trash-alt"></i></button>

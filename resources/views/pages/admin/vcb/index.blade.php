@@ -63,7 +63,13 @@
                     <form method="post" action="{{ route('vcb.store') }}" class="bk-form" style="margin-bottom:12px">
                         @csrf
                         <label><span>Ngày</span><input type="date" name="entry_date" value="{{ old('entry_date', now()->year == $year && now()->month == $month ? now()->toDateString() : \Carbon\Carbon::create($year, $month, 1)->toDateString()) }}" required></label>
-                        <label class="is-wide"><span>Nội dung</span><input type="text" name="description" value="{{ old('description') }}" maxlength="255" required placeholder="Vd: Chú ck HDB Cty, BS đọc CT Sa Đéc T10…"></label>
+                        <label class="is-wide"><span>Nội dung</span><input type="text" name="description" value="{{ old('description') }}" maxlength="255" required list="vcb-desc-suggest" autocomplete="off" placeholder="Vd: Chú ck HDB Cty… · gõ &quot;ct&quot; để chọn CT Sa Đéc / Cai Lậy"></label>
+                        {{-- Gợi ý tên CT Sa Đéc / Cai Lậy: dòng thu bắt đầu bằng "CT <tên>" được Báo cáo thu chi tự lấy vào "Đã thu" --}}
+                        <datalist id="vcb-desc-suggest">
+                            @foreach (\App\Services\Accounting\ReportAutoSync::vcbThuSuggestions($year, $month) as $sg)
+                                <option value="{{ $sg }}">
+                            @endforeach
+                        </datalist>
                         <label><span>Thu</span><input type="text" name="thu" class="is-money" value="{{ old('thu') }}" inputmode="numeric" placeholder="0"></label>
                         <label><span>Chi / ck lại Cty</span><input type="text" name="chi" class="is-money" value="{{ old('chi') }}" inputmode="numeric" placeholder="0"></label>
                         <div><button class="rp-btn rp-btn--primary" type="submit"><i class="fas fa-plus"></i> Thêm dòng</button></div>
@@ -204,7 +210,7 @@
                 @csrf @method('patch')
                 <h2 class="is-full">Sửa dòng</h2>
                 <label><span>Ngày</span><input type="date" name="entry_date" required></label>
-                <label class="is-wide"><span>Nội dung</span><input type="text" name="description" maxlength="255" required></label>
+                <label class="is-wide"><span>Nội dung</span><input type="text" name="description" maxlength="255" required list="vcb-desc-suggest" autocomplete="off"></label>
                 <label><span>Thu</span><input type="text" name="thu" class="is-money" inputmode="numeric"></label>
                 <label><span>Chi / ck lại Cty</span><input type="text" name="chi" class="is-money" inputmode="numeric"></label>
                 <label class="is-full"><span>Ghi chú</span><input type="text" name="note" maxlength="1000"></label>
