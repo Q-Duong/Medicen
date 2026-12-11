@@ -226,8 +226,13 @@ class CustomerContractController extends Controller
     {
         $unit = (int) $request->query('unit_id');
         $date = (string) $request->query('date');
-        if (!$unit || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
-            return response()->json(['contract' => null]);
+        if (!$unit) {
+            return response()->json(['contract' => null, 'credit' => null]);
+        }
+        // Cảnh báo nợ của đơn vị (vượt hạn mức / quá hạn lâu): hiện ngay khi chọn đơn vị, chưa cần ngày chụp
+        $credit = $this->creditHint($unit);
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+            return response()->json(['contract' => null, 'credit' => $credit]);
         }
         $num = fn ($v) => (int) preg_replace('/\D/', '', (string) $v);
         $o = (object) ['id' => (int) $request->query('order_id'), 'unit_id' => $unit, 'order_quantity' => $num($request->query('qty')),
@@ -238,7 +243,7 @@ class CustomerContractController extends Controller
         }
         $r = $pricing->checkOrder($o);
         if (!$r) {
-            return response()->json(['contract' => null]);
+            return response()->json(['contract' => null, 'credit' => $credit]);
         }
         $c = CustomerContract::find($r['contract_id']);
         $history = $r['expected'] === null
@@ -247,13 +252,54 @@ class CustomerContractController extends Controller
         // Các đơn khác trong nhóm đi chung lệch giá khi tính theo nhóm hiện tại (form hỏi có sửa luôn không)
         $groupUpdates = isset($o->group_ids) && $o->group_ids ? $pricing->groupRepricing($o, $o->group_ids) : [];
 
-        return response()->json(['group_updates' => $groupUpdates, 'contract' => [
+        return response()->json(['credit' => $credit, 'group_updates' => $groupUpdates, 'contract' => [
             'no' => $c->contract_no ?: '#' . $c->id,
             'type' => CustomerContract::TYPES[$c->type] ?? $c->type,
             'price' => $c->priceSummary(),
             'payment_days' => $c->payment_days,
             'url' => \App\Http\Middleware\PageAccess::allows(Auth::user(), ['customer_contracts']) ? route('contracts.edit', $c->id) : null,
         ], 'check' => $r, 'per_case' => $r['expected'] !== null && $o->order_quantity ? (int) round($r['expected'] / $o->order_quantity) : null, 'history' => $history]);
+    }
+
+    /**
+     * Cảnh báo nợ trên form Thêm / Sao chép / Sửa đơn (kể cả form AI điền sẵn, đọc file Excel): đơn vị vượt hạn mức tín dụng,
+     * có hóa đơn quá hạn quá số ngày cho phép hoặc sắp chạm hạn mức (≥ 80%). Chỉ nhắc, không chặn lưu
+     * (quyết định: kiểm soát tài chính chỉ cảnh báo, Kế toán duyệt). Lưu tạm 5 phút vì form gọi lại mỗi lần sửa ô.
+     */
+    private function creditHint(int $unitId): ?array
+    {
+        return \Illuminate\Support\Facades\Cache::remember('order_credit_hint:' . $unitId, 300, function () use ($unitId) {
+            $c = app(\App\Services\Accounting\CreditPolicy::class)->forUnit($unitId);
+            if ($c['status'] === 'ok') {
+                return null; // trong hạn mức, quá hạn chưa tới số ngày cho phép: không nhắc (tránh nhiễu)
+            }
+            $f = app(\App\Services\Accounting\DebtCollection::class)->list()->firstWhere('unit_id', $unitId);
+            $level = match ($c['status']) {
+                'vuot_han_muc', 'qua_han_lau' => 'bad',
+                'sap_vuot' => 'warn',
+                default => 'info',
+            };
+
+            return [
+                'level' => $level,
+                'status' => $c['status'],
+                'status_label' => $c['status_label'],
+                'unit' => $c['unit'],
+                'owe' => $c['owe'],
+                'limit' => $c['limit'],
+                'limit_source' => $c['is_manual'] ? 'kế toán đặt' : 'gợi ý 2,5 tháng doanh thu',
+                'used_pct' => $c['used_pct'],
+                'overdue' => $c['overdue'],
+                'max_overdue_days' => $c['max_overdue_days'],
+                'max_days' => $c['max_days'],
+                'assignee' => $f['assignee'] ?? null,
+                'promise' => isset($f['promise']['date']) ? $f['promise']['date']->format('d/m/Y') : null,
+                'last_contact' => isset($f['last']['date']) ? $f['last']['date']->format('d/m/Y') : null,
+                'url' => \App\Http\Middleware\PageAccess::allows(Auth::user(), ['debt_accountant'])
+                    ? route('finance.index', ['tab' => 'han-muc'])
+                    : (\Illuminate\Support\Facades\Route::has('accountant_sales.index') ? route('accountant_sales.index') : null),
+            ];
+        });
     }
 
     // ---------------------------------------------------------------

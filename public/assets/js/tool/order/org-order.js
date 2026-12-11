@@ -745,9 +745,47 @@ function filterByCardStatus(status) {
             + '<i class="fas fa-magic"></i> ' + label + '</button>';
     }
 
+    // Cảnh báo nợ của đơn vị (CustomerContractController::creditHint): vượt hạn mức / quá hạn lâu / sắp chạm hạn mức. Chỉ nhắc, không chặn lưu.
+    const CREDIT_TITLE = {
+        vuot_han_muc: 'Đơn vị đang vượt hạn mức tín dụng',
+        qua_han_lau: 'Đơn vị có hóa đơn quá hạn quá lâu',
+        sap_vuot: 'Đơn vị sắp chạm hạn mức tín dụng',
+        ok: 'Đơn vị có hóa đơn quá hạn chưa thanh toán',
+    };
+    function creditHtml(k) {
+        if (!k) return '';
+        let h = '<div class="oc-credit oc-credit--' + esc(k.level) + '"><div class="oc-hint__head"><span><i class="fas fa-shield-alt"></i> '
+            + esc(CREDIT_TITLE[k.status] || k.status_label) + ' (' + esc(k.unit) + ')</span>'
+            + (k.url ? '<a href="' + esc(k.url) + '" target="_blank" rel="noopener">Xem công nợ</a>' : '') + '</div>'
+            + '<div class="oc-hint__line">Đang nợ <b>' + fmt(k.owe) + ' đ</b> / hạn mức ' + fmt(k.limit) + ' đ'
+            + (k.used_pct !== null && k.used_pct !== undefined ? ' (' + fmt(k.used_pct) + '%)' : '')
+            + ' <span class="oc-hint__sub">· ' + esc(k.limit_source) + '</span></div>';
+        if (k.overdue > 0) {
+            h += '<div class="oc-hint__line">Quá hạn <b>' + fmt(k.overdue) + ' đ</b>, hóa đơn lâu nhất quá hạn <b>' + k.max_overdue_days + ' ngày</b>'
+                + ' <span class="oc-hint__sub">(cho phép ' + k.max_days + ' ngày)</span></div>';
+        }
+        const follow = [];
+        if (k.assignee) follow.push('Phụ trách thu nợ: ' + esc(k.assignee));
+        if (k.promise) follow.push('khách hẹn trả ' + esc(k.promise));
+        if (k.last_contact) follow.push('nhắc gần nhất ' + esc(k.last_contact));
+        if (follow.length) h += '<div class="oc-hint__sub">' + follow.join(' · ') + '</div>';
+        if (k.level === 'bad') {
+            h += '<div class="oc-hint__line"><b class="bad">Nên thu nợ hoặc xin Kế toán duyệt trước khi nhận lịch mới.</b> <span class="oc-hint__sub">Vẫn lưu đơn được.</span></div>';
+        }
+        return h + '</div>';
+    }
+
     function render(j) {
+        const credit = creditHtml(j.credit);
         if (!j.contract) {
-            box.hidden = true;
+            groupUpdates = [];
+            if (!credit) {
+                box.hidden = true;
+                return;
+            }
+            box.className = 'oc-hint' + (j.credit.level === 'bad' ? ' is-bad' : '');
+            box.innerHTML = credit;
+            box.hidden = false;
             return;
         }
         const c = j.contract;
@@ -790,8 +828,9 @@ function filterByCardStatus(status) {
                 + (u.new_cost ? ' (' + fmt(u.new_cost) + ' đ/ca)' : ' (trọn gói)') + (u.locked ? ' <span class="oc-hint__sub">— đã khóa tiền, kế toán sửa</span>' : '') + '</li>').join('')
                 + '</ul><span class="oc-hint__sub">Khi bấm lưu sẽ hỏi có sửa giá các đơn này luôn không.</span></div>';
         }
+        if (j.credit && j.credit.level === 'bad') cls = 'is-bad';
         box.className = 'oc-hint ' + cls;
-        box.innerHTML = html;
+        box.innerHTML = credit + (credit ? '<div class="oc-credit__sep"></div>' : '') + html;
         box.hidden = false;
     }
 
@@ -800,7 +839,8 @@ function filterByCardStatus(status) {
         timer = setTimeout(() => {
             const unit = val('unit_id');
             const date = val('ord_start_day');
-            if (!unit || !date) {
+            // Chưa có ngày chụp vẫn hỏi máy chủ: cảnh báo nợ của đơn vị hiện ngay khi chọn đơn vị
+            if (!unit) {
                 box.hidden = true;
                 return;
             }
