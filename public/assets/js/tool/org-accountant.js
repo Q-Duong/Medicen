@@ -3164,6 +3164,11 @@ function successMsg(msg) {
         LABELS.xq_thu = "Đơn đã thu tiền tháng " + p.xq_thang + "/" + p.xq_nam + " theo Ngày TT"
             + (p.xq_nhom === "yd" ? " — XQ YD1+2 (ĐHYD CS1 + CS2)" : p.xq_nhom === "le" ? " — XQ KH lẻ" : "") + " (số Đã thu của Báo cáo thu chi)";
     }
+    // Mở từ "Đọc bảng kê": các đơn có số HĐ trong bảng kê khách gửi
+    if (todo === "bang_ke" && qs) {
+        window.accTodoParams = { bk: qs.get("bk") || "" };
+        LABELS.bang_ke = "Đơn trong bảng kê thanh toán" + (qs.get("bk_label") ? " — " + qs.get("bk_label") : "");
+    }
     LABELS.xq_ngay_sai = "Đơn có tiền đã thanh toán nhưng ô Ngày TT trống / gõ sai (chưa vào tháng nào của Báo cáo thu chi)";
     if (!todo || !LABELS[todo] || typeof url_update_rows === "undefined") return;
     window.accTodo = todo;
@@ -3222,3 +3227,174 @@ function successMsg(msg) {
 $(document).on("input change", "input.accountant_number, input.accountant_date", function () {
     $(this).closest("tr").find(".acc-inv-tag").addClass("is-done");
 });
+
+/**
+ * Đọc bảng kê / UNC khách gửi (nút "Đọc bảng kê", hộp #acc-pl): chọn / kéo thả / dán ảnh → AI đọc số HĐ + số tiền,
+ * đối chiếu Công nợ (PaymentListController) → bảng kết quả + nút lọc Công nợ đúng các đơn (?todo=bang_ke&bk=…).
+ */
+(function () {
+    const dlg = document.getElementById("acc-pl");
+    const openBtn = document.querySelector("[data-pl-open]");
+    if (!dlg || !openBtn) return;
+    const $ = (s) => dlg.querySelector(s);
+    const fmt = (n) => new Intl.NumberFormat("vi-VN").format(Math.round(n || 0));
+    const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    const token = (document.querySelector('meta[name="csrf-token"]') || {}).content || "";
+    let files = [];
+
+    function step(name) {
+        dlg.querySelectorAll("[data-pl-step]").forEach((el) => { el.hidden = el.dataset.plStep !== name; });
+    }
+    function err(msg) { $("[data-pl-err]").textContent = msg || ""; }
+    function renderFiles() {
+        $("[data-pl-list]").innerHTML = files.map((f, i) => '<span class="acc-pl__file"><i class="fa-solid ' + (f.type.startsWith("image/") ? "fa-image" : "fa-file") + '"></i> '
+            + esc(f.name) + ' <button type="button" data-pl-rm="' + i + '" aria-label="Bỏ">&times;</button></span>').join("");
+        $("[data-pl-read]").disabled = !files.length;
+    }
+    function add(list) {
+        for (const f of list) {
+            if (files.length >= 8) { err("Tối đa 8 file một lần."); break; }
+            const name = f.name && f.name !== "image.png" ? f.name : "anh-dan-" + (files.length + 1) + "." + ((f.type.split("/")[1] || "png").replace("jpeg", "jpg"));
+            files.push(new File([f], name, { type: f.type }));
+        }
+        err("");
+        renderFiles();
+    }
+    function reset() {
+        last = null;
+        files = [];
+        renderFiles();
+        err("");
+        $("[data-pl-amount]").value = "";
+        step("pick");
+    }
+
+    let last = null; // kết quả lần đọc gần nhất: mở lại hộp thì xem tiếp, "Đọc bảng kê khác" mới xóa
+    openBtn.addEventListener("click", () => {
+        if (dlg.open) return;
+        if (last) step("result");
+        else reset();
+        dlg.showModal();
+    });
+
+    // Gửi kết quả sang Trợ lý Kế toán (khung chat nổi): trợ lý gọi doi_chieu_bang_ke(ma_bang_ke) để xem chi tiết
+    function ask() {
+        if (!last || typeof window.assistantAsk !== "function") {
+            err("Không mở được Trợ lý Kế toán trên trang này.");
+            return;
+        }
+        const c = last.counts || {};
+        const issues = (last.lines || []).filter((l) => l.status !== "khop" || l.duplicate).map((l) => "HĐ " + l.so_hd).slice(0, 10);
+        const text = "Mình vừa đọc bảng kê thanh toán (mã bảng kê: " + last.ma_bang_ke + ")"
+            + (last.unit ? " của " + last.unit : "") + ": " + (last.lines || []).length + " dòng, cộng " + fmt(last.sum_lines) + " đ"
+            + (last.amount_received ? ", số tiền nhận " + fmt(last.amount_received) + " đ" : "")
+            + "; " + (c.khop || 0) + " khớp" + (c.lech ? ", " + c.lech + " lệch" : "") + (c.khong_thay ? ", " + c.khong_thay + " không thấy HĐ" : "")
+            + (c.da_thu ? ", " + c.da_thu + " đã thu rồi" : "") + (issues.length ? " (" + issues.join(", ") + ")" : "")
+            + ". Bạn xem chi tiết, giải thích các dòng chưa khớp và việc mình cần làm để nhập thanh toán.";
+        dlg.close();
+        if (!window.assistantAsk(text, "ke_toan")) err("Trợ lý đang trả lời câu khác, chờ chút rồi bấm lại.");
+    }
+    dlg.addEventListener("click", (e) => {
+        if (e.target === dlg || e.target.closest("[data-pl-close]")) { e.preventDefault(); dlg.close(); }
+        const rm = e.target.closest("[data-pl-rm]");
+        if (rm) { e.preventDefault(); files.splice(Number(rm.dataset.plRm), 1); renderFiles(); }
+        if (e.target.closest("[data-pl-again]")) { e.preventDefault(); reset(); }
+        if (e.target.closest("[data-pl-ask]")) { e.preventDefault(); ask(); }
+    });
+    $("[data-pl-files]").addEventListener("change", (e) => { add(e.target.files); e.target.value = ""; });
+    const drop = $(".acc-pl__drop");
+    ["dragover", "dragenter"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("is-over"); }));
+    ["dragleave", "drop"].forEach((t) => drop.addEventListener(t, () => drop.classList.remove("is-over")));
+    drop.addEventListener("drop", (e) => { e.preventDefault(); add(e.dataTransfer.files); });
+    // Dán ảnh chụp màn hình (Zalo, Excel…) khi hộp đang mở
+    document.addEventListener("paste", (e) => {
+        if (!dlg.open || $("[data-pl-step=pick]").hidden) return;
+        const imgs = [...(e.clipboardData ? e.clipboardData.files : [])].filter((f) => f.type.startsWith("image/"));
+        if (imgs.length) { e.preventDefault(); add(imgs); }
+    });
+    $("[data-pl-amount]").addEventListener("input", (e) => {
+        const d = e.target.value.replace(/\D/g, "");
+        e.target.value = d ? fmt(Number(d)) : "";
+    });
+
+    const STATUS = {
+        khop: ['<b class="ok">✓ Khớp</b>', ""],
+        lech: ['<b class="bad">Lệch</b>', "is-bad"],
+        da_thu: ['<b class="info">Đã thu rồi</b>', "is-warn"],
+        khong_thay: ['<b class="bad">Không thấy HĐ</b>', "is-bad"],
+        chua_ro_tien: ['<b class="info">Chưa rõ số tiền</b>', "is-warn"],
+    };
+
+    function render(r) {
+        const c = r.counts || {};
+        const lines = r.lines || [];
+        let head = '<div class="acc-pl__sum">'
+            + (r.unit ? "<span><b>" + esc(r.unit) + "</b></span>" : "")
+            + (r.payer ? "<span>Bên trả: " + esc(r.payer) + "</span>" : "")
+            + (r.date ? "<span>Ngày lập " + esc(r.date.split("-").reverse().join("/")) + "</span>" : "")
+            + "<span>" + lines.length + " dòng · cộng <b>" + fmt(r.sum_lines) + " đ</b></span>"
+            + (r.total_on_list !== null && r.total_on_list !== undefined ? "<span>Tổng ghi trên bảng " + fmt(r.total_on_list) + " đ"
+                + (r.total_on_list === r.sum_lines ? ' <b class="ok">✓</b>' : ' <b class="bad">≠ cộng dòng</b>') + "</span>" : "")
+            + (r.amount_received ? "<span>Số tiền nhận " + fmt(r.amount_received) + " đ"
+                + (r.amount_received === r.sum_lines ? ' <b class="ok">✓ khớp</b>' : ' <b class="bad">lệch ' + fmt(r.amount_received - r.sum_lines) + " đ</b>") + "</span>" : "")
+            + "</div>"
+            + '<div class="acc-pl__chips"><span class="ok">' + (c.khop || 0) + " khớp</span>"
+            + (c.lech ? '<span class="bad">' + c.lech + " lệch</span>" : "")
+            + (c.khong_thay ? '<span class="bad">' + c.khong_thay + " không thấy HĐ</span>" : "")
+            + (c.da_thu ? '<span class="warn">' + c.da_thu + " đã thu rồi</span>" : "") + "</div>";
+        if (!r.readable) head += '<div class="acc-pl__note bad">AI báo ảnh khó đọc / không giống bảng kê thanh toán — kiểm tra kỹ.</div>';
+        if (r.note) head += '<div class="acc-pl__note">' + esc(r.note) + "</div>";
+
+        const rows = lines.map((l, i) => {
+            const st = STATUS[l.status] || ["", ""];
+            const orders = (l.orders || []).map((o) => '<a href="/admin/order/edit/' + o.id + '" target="_blank" rel="noopener">#' + o.id + "</a>"
+                + ' <span class="acc-pl__sub">' + esc(o.company) + " · " + o.qty + " ca · nợ " + fmt(o.owe) + "</span>").join("<br>");
+            let why = "";
+            if (l.status === "lech") {
+                why = "Bảng kê " + fmt(l.so_tien) + " ≠ còn nợ web " + fmt(l.web_owe) + " (" + (l.diff > 0 ? "+" : "") + fmt(l.diff) + ")";
+                if (l.hint_ids && l.hint_ids.length) why += " · khách có thể trả đơn " + l.hint_ids.map((ids) => ids.map((x) => "#" + x).join(" + ")).join(" hoặc ");
+            } else if (l.status === "da_thu") {
+                why = "Web đã nhập thu đủ HĐ này — kiểm tra trùng";
+            } else if (l.status === "khong_thay") {
+                why = "Không có đơn nào ghi số HĐ này trên Công nợ";
+            }
+            if (l.duplicate) why += (why ? " · " : "") + "Dòng lặp lại trong bảng kê";
+            return '<tr class="' + st[1] + '"><td>' + (i + 1) + "</td><td><b>" + esc(l.so_hd) + "</b>" + (l.invoice_date ? '<div class="acc-pl__sub">' + esc(l.invoice_date) + "</div>" : "")
+                + "</td><td>" + esc(l.noi_dung) + "</td><td class=\"num\">" + fmt(l.so_tien) + '</td><td class="num">' + (l.orders && l.orders.length ? fmt(l.web_owe) : "—")
+                + "</td><td>" + st[0] + (why ? '<div class="acc-pl__sub">' + esc(why) + "</div>" : "") + "</td><td>" + (orders || "—") + "</td></tr>";
+        }).join("");
+        $("[data-pl-result]").innerHTML = head + '<div class="acc-pl__table"><table><thead><tr><th>#</th><th>Số HĐ</th><th>Nội dung</th><th class="num">Bảng kê</th><th class="num">Còn nợ web</th><th>Đối chiếu</th><th>Đơn</th></tr></thead><tbody>'
+            + rows + "</tbody></table></div>";
+        const a = $("[data-pl-filter]");
+        a.href = r.filter_url;
+        a.hidden = !(r.order_ids && r.order_ids.length);
+        a.innerHTML = '<i class="fa-solid fa-filter"></i> Lọc Công nợ ' + (r.order_ids ? r.order_ids.length : 0) + " đơn này";
+        last = r;
+        const askBtn = $("[data-pl-ask]");
+        if (askBtn) askBtn.hidden = typeof window.assistantAsk !== "function";
+        step("result");
+    }
+
+    $("[data-pl-read]").addEventListener("click", async (e) => {
+        e.preventDefault();
+        if (!files.length) return;
+        const fd = new FormData();
+        files.forEach((f) => fd.append("files[]", f, f.name));
+        fd.append("amount", $("[data-pl-amount]").value);
+        step("wait");
+        try {
+            const res = await fetch(dlg.dataset.url, { method: "POST", body: fd, headers: { "X-CSRF-TOKEN": token, Accept: "application/json" } });
+            const j = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                const m = j.errors ? Object.values(j.errors).flat()[0] : j.message;
+                step("pick");
+                err(m || "Không đọc được, thử lại.");
+                return;
+            }
+            render(j);
+        } catch (x) {
+            step("pick");
+            err("Mất kết nối, thử lại.");
+        }
+    });
+})();

@@ -42,6 +42,11 @@
                         <option value="0">Không gồm phụ thu</option>
                     </select>
                 </label>
+                @unless (\App\Services\Claude\AssistantAccess::isSubAdmin(Auth::user()))
+                    <button type="button" class="acc-btn" data-pl-open title="Đọc ảnh / PDF bảng kê, ủy nhiệm chi khách gửi: tìm các đơn theo số HĐ để nhập thanh toán">
+                        <i class="fa-solid fa-file-invoice-dollar"></i> Đọc bảng kê
+                    </button>
+                @endunless
                 <button type="button" class="acc-btn btn-export-excel">
                     <i class="fa-solid fa-file-excel"></i> Xuất Excel
                 </button>
@@ -52,6 +57,9 @@
         </div>
         <div class="alert alert-success" style="display:none"></div>
         @include('pages.admin.accountant._credit_banner')
+        @unless (\App\Services\Claude\AssistantAccess::isSubAdmin(Auth::user()))
+            @include('pages.admin.accountant._payment_list')
+        @endunless
         @if (\App\Services\Claude\AssistantAccess::isSubAdmin(Auth::user()))
             <div style="margin:0 0 14px;padding:9px 14px;border:1px solid #c9dcf7;border-radius:12px;background:#f3f8ff;color:#1f4f96;font-size:13.5px;"><i class="fas fa-eye"></i> Chế độ chỉ xem: tài khoản này xem được toàn bộ công nợ nhưng không sửa được.</div>
         @endif

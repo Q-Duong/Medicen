@@ -448,6 +448,8 @@ Route::prefix('admin')->middleware(['auth'])->group(function () {
             Route::patch('qty-change', [AccountantController::class, 'qtyChange'])->name('accountant.qty_change');
             Route::patch('complete', [AccountantController::class, 'complete'])->name('accountant.complete');
             Route::post('filter-options', [AccountantController::class, 'getFilterOptions'])->name('accountant.filter_options');
+            // Đọc bảng kê / UNC khách gửi (AI) → lọc Công nợ đúng các đơn
+            Route::post('doc-bang-ke', [\App\Http\Controllers\PaymentListController::class, 'read'])->name('accountant.payment_list')->middleware('throttle:10,1');
         });
 
         //Reports

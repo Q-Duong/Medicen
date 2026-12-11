@@ -264,6 +264,26 @@
     form.addEventListener('submit', (e) => { e.preventDefault(); send(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden) open(false); });
 
+    // Trang khác nhờ hỏi trợ lý (vd khung "Đọc bảng kê" ở Công nợ): mở khung chat, chọn trợ lý phòng, cuộc trò chuyện mới, gửi câu hỏi.
+    // Trả về false nếu không mở được (người dùng không có trợ lý phòng đó / đang trả lời câu khác).
+    window.assistantAsk = function (text, deptKey) {
+        const d = deptKey ? cfg.depts.find((x) => x.key === deptKey) : dept;
+        if (!d || busy) return false;
+        if (d !== dept) {
+            dept = d;
+            store.set('dept', dept.key);
+            if (deptSel) deptSel.value = dept.key;
+        }
+        setConv(null);
+        loaded = true;
+        body.innerHTML = '';
+        open(true);
+        input.value = String(text || '');
+        autosize();
+        send();
+        return true;
+    };
+
     // Đang mở ở trang trước thì mở tiếp (trên máy tính); có câu đang chờ thì hỏi tiếp
     if (store.get('open') === '1' && window.innerWidth > 640) open(true);
     else if (store.get('conv:' + dept.key)) load();

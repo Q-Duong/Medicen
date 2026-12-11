@@ -94,9 +94,11 @@ class DocumentReader
             'pdf' => ['type' => 'document', 'source' => ['type' => 'base64', 'media_type' => 'application/pdf', 'data' => $b64()]],
             'jpg', 'jpeg' => ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => 'image/jpeg', 'data' => $b64()]],
             'png' => ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => 'image/png', 'data' => $b64()]],
+            'webp' => ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => 'image/webp', 'data' => $b64()]],
+            'gif' => ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => 'image/gif', 'data' => $b64()]],
             'xlsx', 'xls' => ['type' => 'text', 'text' => "Nội dung file Excel:\n" . $this->limit($this->excelText($path))],
             'docx' => ['type' => 'text', 'text' => "Nội dung file Word:\n" . $this->limit($this->docxText($path))],
-            default => throw new RuntimeException('AI chỉ đọc được PDF, ảnh JPG / PNG, Excel và Word (.docx).'),
+            default => throw new RuntimeException('AI chỉ đọc được PDF, ảnh JPG / PNG / WEBP, Excel và Word (.docx).'),
         };
     }
 

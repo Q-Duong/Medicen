@@ -357,6 +357,32 @@ class AccountantTools implements DepartmentTools
             CaseCountCheckTool::definition(),
             DebtAuditTool::definition(),
             [
+                'name' => 'doi_chieu_bang_ke',
+                'description' => 'Đối chiếu bảng kê / ủy nhiệm chi khách gửi khi chuyển tiền với trang Công nợ: từng số HĐ + số tiền → đơn nào, khớp Còn nợ không, '
+                    . 'lệch (kèm gợi ý đơn cộng đúng số tiền), đã thu rồi (có thể trả trùng), không thấy HĐ; tổng so với số tiền nhận; link lọc Công nợ đúng các đơn. '
+                    . 'Dùng ma_bang_ke khi kế toán vừa đọc ảnh bảng kê ở trang Công nợ (nút "Đọc bảng kê" / "Hỏi trợ lý" gửi kèm mã). '
+                    . 'Khi kế toán dán chữ (tin nhắn ngân hàng, dòng copy Excel / Zalo) thì tự tách từng số HĐ + số tiền vào dong. Chỉ đọc, không nhập thanh toán.',
+                'input_schema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'ma_bang_ke' => ['type' => 'string', 'description' => 'Mã bảng kê đã đọc ở trang Công nợ (lưu 7 ngày)'],
+                        'dong' => ['type' => 'array', 'description' => 'Các dòng tự tách từ chữ kế toán dán vào (khi không có ma_bang_ke)', 'items' => [
+                            'type' => 'object',
+                            'properties' => [
+                                'so_hd' => ['type' => 'string'],
+                                'so_tien' => ['type' => 'integer', 'description' => 'Số tiền khách trả cho HĐ này (đồng, đã gồm VAT); không rõ thì 0'],
+                                'ngay_hd' => ['type' => 'string', 'description' => 'YYYY-MM-DD nếu có'],
+                                'noi_dung' => ['type' => 'string'],
+                            ],
+                            'required' => ['so_hd'],
+                            'additionalProperties' => false,
+                        ]],
+                        'so_tien_nhan' => ['type' => 'integer', 'description' => 'Số tiền thực nhận (vd từ tin nhắn ngân hàng) để so với tổng các dòng'],
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+            [
                 'name' => 'kiem_tra_hoa_don',
                 'description' => 'Kiểm tra hóa đơn đầu ra (số / ngày hóa đơn ở trang Công nợ) theo quy định thuế: quy tắc lập hóa đơn dịch vụ (khi nghiệm thu, dù chưa thu tiền), '
                     . 'đơn đã chụp xong lâu chưa xuất hóa đơn, hóa đơn bất thường (ngày HĐ trước ngày chụp, có số mà thiếu / sai ngày, ghi "Không" = không xuất HĐ), '
@@ -465,6 +491,7 @@ class AccountantTools implements DepartmentTools
             'xem_don_hang' => app(OrderLookupTool::class)->call($input),
             'doi_chieu_so_ca' => app(CaseCountCheckTool::class)->call($input),
             'soat_lech_cong_no' => app(DebtAuditTool::class)->call($input),
+            'doi_chieu_bang_ke' => app(\App\Services\Accounting\PaymentListReader::class)->forAssistant($input),
             'kiem_tra_hoa_don' => app(\App\Services\Accounting\InvoiceCheck::class)->forAssistant($input),
             'kien_thuc_thue' => ['ket_qua' => app(\App\Services\Tax\TaxKnowledgeBase::class)->search($this->optString($input, 'tu_khoa'), $input['chu_de'] ?? null),
                 'ghi_chu' => 'Điều "Chờ xác nhận" là tham khảo (AI tìm web / nạp ban đầu), chưa được kế toán đối chiếu. Xem / xác nhận: ' . route('tax.index')],
