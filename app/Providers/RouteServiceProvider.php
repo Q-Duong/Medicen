@@ -35,6 +35,9 @@ class RouteServiceProvider extends ServiceProvider
 
             Route::middleware('web')
                 ->group(base_path('routes/web.php'));
+
+            // Kết nối Claude cá nhân của giám đốc (MCP + OAuth) — config/mcp.php
+            Route::group([], base_path('routes/mcp.php'));
         });
     }
 }

@@ -53,7 +53,8 @@ class LoginController extends Controller
                 'email' => $data['account_username'],
                 'password' => $data['account_password']
             ],true)){
-            return Redirect::route('admin.home');
+            // Bị chuyển tới đăng nhập từ trang cần đăng nhập (vd trang Cho phép kết nối Claude /oauth/authorize): quay lại đúng trang đó
+            return redirect()->intended(route('admin.home'));
         }else{
             return Redirect::route('login')->with('error','Tài khoản hoặc mật khẩu không đúng');
         }
