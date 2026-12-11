@@ -115,6 +115,28 @@
 .rp-field select.rp-month { min-width: 84px; }
 .rp-field select:focus { outline: none; }
 
+/* Ô gõ (tìm, số…) trong .rp-field: cùng kiểu với select, không viền / nền mặc định của trình duyệt */
+.rp-field input {
+    height: 100%;
+    min-width: 200px;
+    margin: 0;
+    padding: 0 12px;
+    border: 0;
+    border-left: 1px solid #e7e4dc;
+    border-radius: 0;
+    background: #fff;
+    color: var(--rp-ink);
+    font-size: 14px;
+    font-weight: 600;
+    box-shadow: none;
+    outline: none;
+    -webkit-appearance: none;
+    appearance: none;
+}
+.rp-field input::placeholder { color: var(--rp-faint); font-weight: 400; }
+.rp-field input:focus { outline: none; box-shadow: none; border-color: #e7e4dc; }
+.rp-field input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; }
+
 .rp-field:focus-within {
     border-color: var(--rp-accent);
     box-shadow: 0 0 0 3px rgba(201, 100, 66, .14);
@@ -706,7 +728,7 @@
     .rp-head { padding: 12px 14px; }
     .rp-head__actions { width: 100%; }
     .rp-field { flex: 1 1 140px; }
-    .rp-field select { flex: 1; min-width: 0; }
+    .rp-field select, .rp-field input { flex: 1; min-width: 0; }
     .rp-btn { flex: 1 1 auto; justify-content: center; }
     .rp-kpis, .rp-sums { grid-template-columns: 1fr; }
     .rp-card { padding: 12px 14px; }
