@@ -356,6 +356,50 @@ class AccountantTools implements DepartmentTools
             OrderLookupTool::definition(),
             CaseCountCheckTool::definition(),
             DebtAuditTool::definition(),
+            [
+                'name' => 'kiem_tra_hoa_don',
+                'description' => 'Kiểm tra hóa đơn đầu ra (số / ngày hóa đơn ở trang Công nợ) theo quy định thuế: quy tắc lập hóa đơn dịch vụ (khi nghiệm thu, dù chưa thu tiền), '
+                    . 'đơn đã chụp xong lâu chưa xuất hóa đơn, hóa đơn bất thường (ngày HĐ trước ngày chụp, có số mà thiếu / sai ngày, ghi "Không" = không xuất HĐ), '
+                    . 'hóa đơn lập trễ theo tháng kèm mức phạt tham khảo (NĐ 310/2025), nhắc xuất hóa đơn đơn tháng 12 trước 31/12 (8% hết 2026, 2027 là 10%).',
+                'input_schema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'loai' => ['type' => 'string', 'enum' => ['tong_quan', 'cho_xuat', 'bat_thuong', 'xuat_tre', 'cuoi_nam'],
+                            'description' => 'tong_quan = tất cả (mặc định); cho_xuat = đơn chưa xuất HĐ; bat_thuong = HĐ cần kiểm tra; xuat_tre = HĐ lập trễ theo tháng; cuoi_nam = đơn tháng 12 chưa xuất'],
+                        'nam' => ['type' => 'integer', 'description' => 'Năm cho xuat_tre; bỏ trống = năm nay'],
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+            [
+                'name' => 'kien_thuc_thue',
+                'description' => 'Tra Kiến thức thuế của công ty (bộ nhớ thuế trên web): quy định thuế Việt Nam đã học (hóa đơn, GTGT, TNDN, TNCN, hạn khai nộp, phạt, '
+                    . 'thanh toán không dùng tiền mặt) kèm văn bản, hiệu lực, nguồn, trạng thái (Đã xác nhận / Chờ xác nhận), và hồ sơ thuế công ty rút ra từ dữ liệu '
+                    . '(lịch sử nộp GTGT / TNDN, tiền qua TK cá nhân, chi tiền mặt, tình hình hóa đơn). Dùng TRƯỚC khi trả lời mọi câu hỏi về thuế.',
+                'input_schema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'tu_khoa' => ['type' => 'string', 'description' => 'Từ khóa, vd "hóa đơn điều chỉnh", "5 triệu", "tạm nộp", "NĐ 70"; bỏ trống = tất cả theo chủ đề'],
+                        'chu_de' => ['type' => 'string', 'enum' => array_keys(config('tax.topics'))],
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+            [
+                'name' => 'canh_bao_thue',
+                'description' => 'Cảnh báo thuế hiện tại tính từ dữ liệu: hạn khai / nộp sắp tới; lịch sử nộp thuế GTGT theo quý (trễ bao nhiêu ngày, tiền chậm nộp ước tính, quý chưa thấy nộp); '
+                    . 'thuế TNDN đã nộp theo năm; chi tiền mặt từ 5 triệu; trả KTV / tài xế / bác sĩ thuê ngoài (khấu trừ TNCN 10%); đối chiếu số hóa đơn web với sổ MISA; '
+                    . 'tiền vào TK VCB cá nhân chú Lộc; đơn đã xuất HĐ mà số ca đổi (cần HĐ điều chỉnh); tổng số hóa đơn chưa xuất / cần kiểm tra.',
+                'input_schema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'phan' => ['type' => 'string', 'enum' => ['tong_quan', 'han_nop', 'nop_gtgt', 'nop_tndn', 'tien_mat', 'thue_ngoai', 'doi_chieu_misa', 'tk_ca_nhan', 'hoa_don'],
+                            'description' => 'tong_quan = tất cả (mặc định)'],
+                        'nam' => ['type' => 'integer', 'description' => 'Năm cho tien_mat, thue_ngoai, tk_ca_nhan; bỏ trống = năm nay'],
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
             ...ContractPriceTool::definitions(),
             [
                 'name' => 'hoat_dong_nhan_vien',
@@ -421,6 +465,10 @@ class AccountantTools implements DepartmentTools
             'xem_don_hang' => app(OrderLookupTool::class)->call($input),
             'doi_chieu_so_ca' => app(CaseCountCheckTool::class)->call($input),
             'soat_lech_cong_no' => app(DebtAuditTool::class)->call($input),
+            'kiem_tra_hoa_don' => app(\App\Services\Accounting\InvoiceCheck::class)->forAssistant($input),
+            'kien_thuc_thue' => ['ket_qua' => app(\App\Services\Tax\TaxKnowledgeBase::class)->search($this->optString($input, 'tu_khoa'), $input['chu_de'] ?? null),
+                'ghi_chu' => 'Điều "Chờ xác nhận" là tham khảo (AI tìm web / nạp ban đầu), chưa được kế toán đối chiếu. Xem / xác nhận: ' . route('tax.index')],
+            'canh_bao_thue' => $this->taxAlerts((string) ($input['phan'] ?? 'tong_quan'), (int) ($input['nam'] ?? now()->year)),
             'kiem_tra_gia_hop_dong', 'sua_gia_don' => app(ContractPriceTool::class)->call($name, $input, $user),
             'phan_tich_van_hanh' => $this->operations($input),
             'tuoi_no_tien_ket' => $this->aging(),
@@ -614,6 +662,41 @@ class AccountantTools implements DepartmentTools
     // ------------------------------------------------------------------
     // cong_no_ct / so_vcb_chu_loc
     // ------------------------------------------------------------------
+
+    private function taxAlerts(string $part, int $year): array
+    {
+        $a = app(\App\Services\Tax\TaxAlerts::class);
+        $all = $part === 'tong_quan';
+        $out = ['xem_tren_web' => route('tax.index')];
+        if ($all || $part === 'han_nop') {
+            $out['han_nop_60_ngay'] = $a->deadlines(null, 60);
+        }
+        if ($all || $part === 'nop_gtgt') {
+            $out['nop_thue_gtgt_theo_quy'] = $all ? array_slice($a->vatPayments(), -8) : $a->vatPayments();
+            $out['ghi_chu_gtgt'] = 'Theo sổ MISA trên web (đến ' . ($a->misaEnd() ?? '—') . '); tiền chậm nộp ước tính 0,03%/ngày trên từng lần nộp sau hạn, chưa gồm phạt.';
+        }
+        if ($all || $part === 'nop_tndn') {
+            $out['nop_thue_tndn'] = $a->citPayments();
+        }
+        if ($all || $part === 'tien_mat') {
+            $out['chi_tien_mat_tu_5tr'] = $a->cashPayments($year);
+        }
+        if ($all || $part === 'thue_ngoai') {
+            $out['tra_thue_ngoai'] = $a->outsourcedPayments($year);
+        }
+        if ($all || $part === 'doi_chieu_misa') {
+            $out['doi_chieu_hoa_don_misa'] = $a->misaReconcile($all ? 3 : 6);
+        }
+        if ($all || $part === 'tk_ca_nhan') {
+            $out['tien_qua_tk_ca_nhan'] = $a->personalAccount($year);
+        }
+        if ($all || $part === 'hoa_don') {
+            $ov = $a->overview();
+            $out['hoa_don'] = $ov['hoa_don'];
+        }
+
+        return $out;
+    }
 
     private function ctBook(int $year, ?string $partner, bool $detail): array
     {

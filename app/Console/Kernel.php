@@ -31,6 +31,8 @@ class Kernel extends ConsoleKernel
         // Tiền gấp: mỗi sáng, chỉ gửi khi số dư dự báo 14 ngày tới dưới ngưỡng
         $schedule->command('finance:cash-alert')->dailyAt('07:00');
         $schedule->command('finance:cfo-report')->monthlyOn(3, '08:00')->withoutOverlapping(60);
+        // Thuế: học lại từ dữ liệu công ty, AI tìm quy định thuế mới, email cảnh báo thuế (chỉ khi có điều mới)
+        $schedule->command('tax:daily')->dailyAt(config('tax.daily_at', '07:00'))->withoutOverlapping(60);
     }
 
     /**

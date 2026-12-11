@@ -1553,3 +1553,22 @@ body.acc-filling * {
 .acc-toast.is-warn { --acc-tone: #b9740e; }
 .acc-toast__main { color: var(--acc-tone, #0f7b52); }
 .acc-toast__close { color: #a3a19b !important; }
+
+/* Nhãn cảnh báo hóa đơn dưới ô Số HĐ (App\Services\Accounting\InvoiceCheck::rowTag) */
+.acc-inv-tag {
+    display: block;
+    width: max-content;
+    max-width: 150px;
+    margin-top: 3px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 11px;
+    line-height: 16px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: help;
+}
+.acc-inv-tag--bad { background: #fde8e8; color: #c0392b; }
+.acc-inv-tag--warn { background: #fff3e0; color: #b45f06; }
+.acc-inv-tag--muted { background: #eef0f3; color: #5f6b7a; }
+.acc-inv-tag.is-done { display: none; }

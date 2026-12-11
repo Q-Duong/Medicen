@@ -22,6 +22,7 @@ class ActivityLog extends Model
         'cong_no' => 'Công nợ',
         'cong_no_ct' => 'Công nợ CT',
         'so_vcb' => 'Sổ VCB chú Lộc',
+        'kien_thuc_thue' => 'Kiến thức thuế',
         'du_lieu_ke_toan' => 'Dữ liệu kế toán',
         'tro_ly_ai' => 'Trợ lý AI',
         'dang_nhap' => 'Đăng nhập',

@@ -3147,6 +3147,9 @@ function successMsg(msg) {
     const LABELS = {
         wait_revenue: "Đơn đã có số ca thực tế, chờ nhập số hóa đơn",
         overdue: "Công nợ quá hạn 45 ngày chưa thanh toán (1 năm gần đây)",
+        invoice_pending: "Đơn đã chụp xong lâu chưa xuất hóa đơn (1 năm gần đây)",
+        invoice_check: "Hóa đơn cần kiểm tra: ngày HĐ trước ngày chụp, thiếu ngày, ghi \"Không\"",
+        invoice_year_end: "Đơn chụp tháng 12 chưa xuất hóa đơn",
     };
     let todo = null;
     let qs = null;
@@ -3212,3 +3215,10 @@ function successMsg(msg) {
         }
     }, { passive: true });
 })();
+
+/**
+ * Nhãn cảnh báo hóa đơn dưới ô Số HĐ: kế toán nhập / sửa số hoặc ngày hóa đơn thì ẩn nhãn (tải lại trang sẽ tính lại)
+ */
+$(document).on("input change", "input.accountant_number, input.accountant_date", function () {
+    $(this).closest("tr").find(".acc-inv-tag").addClass("is-done");
+});

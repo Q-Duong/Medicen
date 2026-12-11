@@ -31,6 +31,7 @@ return [
         'ct.index', 'ct.edit',
         'vcb.index',
         'accounting.index', 'accounting.documents.download',
+        'tax.index',
         'contracts.index', 'contracts.edit', 'contracts.download', 'contracts.orders',
         // Trợ lý AI (chỉ trợ lý trong config('claude.subadmin_assistants'))
         'assistant.*',

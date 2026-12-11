@@ -135,8 +135,50 @@ class TodoList
             $this->item('profit_pending', 'Phiếu tính lợi nhuận chờ duyệt', $profit, route('profit.index') . '#pf-history'),
             // Sổ MISA trễ quá 45 ngày: báo cáo CFO / BCTC phải ước tính → nhắc kế toán tải sổ mới
             $this->item('misa_stale', 'Sổ MISA trên web mới có đến ' . ($misaEnd ? Carbon::parse($misaEnd)->format('d/m/Y') : '—') . ', cần tải sổ các tháng sau',
-                $misaStale ? 1 : 0, route('accounting.index'), 'normal', 'Báo cáo CFO / BCTC đang phải ước tính các tháng chưa có sổ'),
-        ], $this->financeItems(), $this->contractItems(), [$this->noteItem($today)]);
+                $misaStale ? 1 : 0, route('accounting.index'), 'normal', 'Báo cáo CFO / BCTC phải ước tính các tháng chưa có sổ; cảnh báo thuế (nộp GTGT, chi tiền mặt, thuê ngoài, đối chiếu HĐ) chỉ tính đến ngày cuối sổ'),
+        ], $this->invoiceItems($today), $this->financeItems(), $this->contractItems(), [$this->noteItem($today)]);
+    }
+
+    /** Hóa đơn đầu ra (InvoiceCheck, config finance.invoice): chụp xong lâu chưa xuất HĐ, số / ngày HĐ bất thường, nhắc xuất cuối năm */
+    private function invoiceItems(Carbon $today): array
+    {
+        $c = app(\App\Services\Accounting\InvoiceCheck::class)->counts();
+        $due = (int) config('finance.invoice.due_days');
+
+        return array_merge([
+            $this->item('invoice_pending', "Đơn đã chụp xong quá {$due} ngày chưa xuất hóa đơn", $c['pending'],
+                route('accountant.index', ['todo' => 'invoice_pending']), 'normal',
+                $c['pending'] ? number_format($c['pending_amount'], 0, ',', '.') . ' đ · hợp đồng có nghiệm thu: xuất HĐ khi nghiệm thu, dù chưa thu tiền' : null),
+            $this->item('invoice_check', 'Hóa đơn cần kiểm tra (ngày HĐ trước ngày chụp, thiếu ngày, ghi "Không")', $c['check'],
+                route('accountant.index', ['todo' => 'invoice_check'])),
+            $this->item('invoice_year_end', 'Đơn chụp tháng 12 chưa xuất hóa đơn, nên xuất trước 31/12/' . $today->year, $c['year_end'],
+                route('accountant.index', ['todo' => 'invoice_year_end']), 'urgent',
+                $today->year === 2026 ? 'Thuế suất 8% hết hiệu lực 31/12/2026, từ 2027 là 10%' : null),
+        ], $this->taxItems());
+    }
+
+    /** Thuế (App\Services\Tax): HĐ cần điều chỉnh, hạn khai / nộp trong 7 ngày, chi tiền mặt ≥ 5 triệu, kiến thức thuế chờ xác nhận */
+    private function taxItems(): array
+    {
+        $tax = app(\App\Services\Tax\TaxAlerts::class);
+        $c = $tax->counts();
+        $due = $tax->dueSoon();
+        $pending = \App\Models\Tax\TaxKnowledge::where('status', 'pending')->count();
+        $misaEnd = $tax->misaEnd();
+        $rec = $tax->misaReconcile(3);
+
+        return [
+            $this->item('tax_adjust', 'Đơn đã xuất hóa đơn nhưng số ca thay đổi: có thể cần hóa đơn điều chỉnh', $c['adjust'],
+                route('accountant.index', ['qty_changed' => 1]), 'urgent', 'Lập hóa đơn điều chỉnh / thay thế (NĐ 123/2020 Điều 19)'),
+            $this->item('tax_due', $due ? $due[0]['viec'] . ': hạn ' . $due[0]['han'] : 'Hạn khai / nộp thuế', count($due),
+                route('tax.index'), 'urgent', $due ? ($due[0]['con_ngay'] ? 'Còn ' . $due[0]['con_ngay'] . ' ngày' : 'Hạn hôm nay') . (count($due) > 1 ? ' · và ' . (count($due) - 1) . ' hạn khác' : '') : null),
+            $this->item('tax_cash', 'Khoản chi tiền mặt từ 5 triệu năm nay (có thể bị loại chi phí)', $c['cash'],
+                route('tax.index') . '#so-misa', 'normal', $misaEnd ? 'Theo sổ MISA đến ' . Carbon::parse($misaEnd)->format('d/m/Y') : null),
+            // Số HĐ web ↔ sổ MISA (3 tháng cuối của sổ): chỉ đếm số HĐ có trên web mà MISA không có — đơn chưa có số HĐ đã có mục riêng ở trên
+            $this->item('tax_misa_invoice', 'Số hóa đơn ghi trên web không khớp sổ MISA', $rec['so_chi_co_tren_web'] ?? 0,
+                route('tax.index') . '#doi-chieu-hd', 'normal', isset($rec['so_misa_den']) ? 'So 3 tháng cuối của sổ MISA (đến ' . $rec['so_misa_den'] . '): chưa hạch toán MISA, hoặc ghi sai số / ngày HĐ' : null),
+            $this->item('tax_knowledge', 'Quy định thuế mới chờ kế toán xác nhận', $pending, route('tax.index', ['tt' => 'pending'])),
+        ];
     }
 
     /** Hợp đồng khách hàng (Hành chính → Hợp đồng): hiện cho cả Sales và Kế toán */

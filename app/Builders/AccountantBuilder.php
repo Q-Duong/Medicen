@@ -256,6 +256,9 @@ final class AccountantBuilder extends Builder
         $todo = $params['todo'] ?? null;
         if ($todo === 'wait_revenue') {
             $query->where('orders.status_id', 2);
+        } elseif (in_array($todo, \App\Services\Accounting\InvoiceCheck::TODOS, true)) {
+            // Kiểm tra hóa đơn: chụp xong lâu chưa xuất HĐ / ngày HĐ bất thường, ghi "Không" (xem InvoiceCheck)
+            \App\Services\Accounting\InvoiceCheck::applyTodo($query, $todo);
         } elseif ($todo === 'xq_thu' || $todo === 'xq_ngay_sai') {
             // Mở từ Báo cáo thu chi (dòng XQ): đơn đã thu tiền trong tháng theo ô Ngày TT (đúng các đơn tạo nên số "Đã thu"),
             // hoặc đơn có tiền đã TT mà ô Ngày TT trống / gõ sai

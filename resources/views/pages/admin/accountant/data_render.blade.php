@@ -57,6 +57,9 @@
             <input autocomplete="off" type="text" name="accountant_number"
                 class="textbox-accountant width-accountant-min accountant_number input-accountant"
                 value="{{ $accountant->accountant_number }}" {{ $isLocked ? 'disabled' : '' }}>
+            @if ($invTag = \App\Services\Accounting\InvoiceCheck::rowTag($accountant))
+                <span class="acc-inv-tag acc-inv-tag--{{ $invTag['level'] }}" title="{{ $invTag['hint'] }}">{{ $invTag['text'] }}</span>
+            @endif
         </td>
 
         <td>

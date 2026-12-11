@@ -118,6 +118,7 @@ class AccountantController extends Controller
 				'accountant_status',
 				'ord_type',
 				'ord_start_day',
+				'ord_end_day',
 				'ord_form',
 				'ord_note',
 				'ord_cty_name',

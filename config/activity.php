@@ -45,6 +45,7 @@ return [
         'reports.' => ['bao_cao_thu_chi', 'Báo cáo thu chi'],
         'ct.' => ['cong_no_ct', 'Công nợ CT'],
         'vcb.' => ['so_vcb', 'Sổ VCB chú Lộc'],
+        'tax.' => ['kien_thuc_thue', 'Kiến thức thuế'],
         'accounting.' => ['du_lieu_ke_toan', 'Dữ liệu kế toán'],
         'finance.' => ['tai_chinh', 'Phân tích tài chính'],
         'director.' => ['tai_chinh', 'Tổng quan điều hành'],

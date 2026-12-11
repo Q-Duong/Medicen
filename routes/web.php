@@ -333,6 +333,14 @@ Route::prefix('admin')->middleware(['auth'])->group(function () {
     });
     //Dữ liệu kế toán (sổ sách MISA + tài liệu) cho Trợ lý Kế toán
     // Công nợ CT (máy CT tại bệnh viện hợp tác) + Sổ TK VCB chú Lộc: kế toán nhập trên web, nối vào Báo cáo thu chi
+    // Kiến thức thuế (bộ nhớ thuế: quy định đã học + điều rút ra từ dữ liệu công ty), cảnh báo thuế
+    Route::prefix('kien-thuc-thue')->name('tax.')->middleware('access:debt_accountant')->controller(\App\Http\Controllers\TaxKnowledgeController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::post('hoc-lai', 'relearn')->name('relearn');
+        Route::patch('{knowledge}', 'update')->name('update')->whereNumber('knowledge');
+        Route::post('{knowledge}/trang-thai', 'status')->name('status')->whereNumber('knowledge');
+    });
     Route::prefix('cong-no-ct')->name('ct.')->middleware('access:debt_accountant')->controller(\App\Http\Controllers\CtReceivableController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('them', 'create')->name('create');
