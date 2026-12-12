@@ -12,6 +12,6 @@ class VerifyCsrfToken extends Middleware
      * @var array<int, string>
      */
     protected $except = [
-        //
+        'misa/callback', // MISA AMIS gọi về (kiểm tra chữ ký HMAC trong MisaController::callback)
     ];
 }

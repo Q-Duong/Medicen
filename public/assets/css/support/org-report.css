@@ -1216,3 +1216,12 @@ details[open] > summary.bk-edit { border-color: #2f6fd1; background: #2f6fd1; co
 .al-prop { margin-top: 10px; padding: 10px 12px; border: 1px solid #e9d5c9; border-radius: 12px; background: #fdf8f4; font-size: 13.5px; line-height: 1.55; }
 .al-prop__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; font-weight: 600; color: #c96442; }
 .al-prop form { margin: 0; }
+/* Đồng bộ MISA (pages/admin/misa) */
+.al-guide > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; }
+.al-guide > summary::-webkit-details-marker { display: none; }
+.al-steps { margin: 12px 0 4px; padding-left: 20px; font-size: 13.5px; line-height: 1.65; }
+.al-steps li { margin-bottom: 8px; }
+.al-steps code { padding: 1px 5px; border-radius: 5px; background: #f3f1ea; font-size: 12.5px; word-break: break-all; }
+.al-tabs { display: flex; gap: 6px; margin: 16px 0 12px; flex-wrap: wrap; }
+.al-tabs a { padding: 7px 14px; border-radius: 999px; border: 1px solid #e2ded3; background: #fff; color: #4a4843; font-weight: 600; font-size: 13.5px; text-decoration: none; }
+.al-tabs a.is-on { background: #c96442; border-color: #c96442; color: #fff; }

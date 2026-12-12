@@ -15,6 +15,8 @@ class Kernel extends ConsoleKernel
         // $schedule->command('inspire')->hourly();
         $schedule->command('reports:remind')->dailyAt('10:00');
         $schedule->command('assistant:prune')->dailyAt('02:00');
+        // MISA AMIS: lấy công nợ + kết quả phiếu thu đã đẩy (bỏ qua nếu chưa thiết lập)
+        $schedule->command('misa:sync')->twiceDaily(7, 13)->withoutOverlapping(20);
         // Trợ lý học việc: quét chat tìm các lần trợ lý trả lời chưa được (18:30), thứ Hai gửi email tổng hợp
         $schedule->command('assistant:gaps')->dailyAt('18:30')->days([0, 2, 3, 4, 5, 6])->withoutOverlapping(30);
         $schedule->command('assistant:gaps --email')->mondays()->at('18:30')->withoutOverlapping(30);

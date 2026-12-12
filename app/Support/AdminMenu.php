@@ -88,6 +88,7 @@ class AdminMenu
             $can('debt_accountant') ? $item('Phân tích tài chính', 'fas fa-chart-pie', 'finance.index', [], 'finance.*', 'Tiền kẹt, lãi ước tính, dòng tiền 13 tuần') : null,
             $can('debt_accountant') ? $item('Công nợ CT', 'fas fa-x-ray', 'ct.index', [], 'ct.*', 'Máy CT tại bệnh viện hợp tác') : null,
             $can('debt_accountant') ? $item('Sổ VCB chú Lộc', 'fas fa-university', 'vcb.index', [], 'vcb.*', 'Tiền công ty qua TK VCB chú') : null,
+            $can('debt_accountant') ? $item('Đồng bộ MISA', 'fas fa-sync-alt', 'misa.index', [], 'misa.*', 'Công nợ MISA, đẩy phiếu thu sang AMIS') : null,
             $can('debt_accountant') ? $item('Dữ liệu kế toán', 'fas fa-database', 'accounting.index', [], 'accounting.*', 'Sổ sách MISA, BCTC, hợp đồng') : null,
             $can('debt_accountant') ? $item('Kiến thức thuế', 'fas fa-balance-scale', 'tax.index', [], 'tax.*', 'Quy định thuế đã học, cảnh báo thuế') : null,
         ])];

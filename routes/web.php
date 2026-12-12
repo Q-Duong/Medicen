@@ -341,6 +341,14 @@ Route::prefix('admin')->middleware(['auth'])->group(function () {
         Route::patch('{knowledge}', 'update')->name('update')->whereNumber('knowledge');
         Route::post('{knowledge}/trang-thai', 'status')->name('status')->whereNumber('knowledge');
     });
+    // Đồng bộ MISA AMIS (Open API): đối chiếu công nợ, đẩy phiếu thu sang MISA
+    Route::prefix('dong-bo-misa')->name('misa.')->middleware('access:debt_accountant')->controller(\App\Http\Controllers\MisaController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('dong-bo', 'sync')->name('sync')->middleware('throttle:6,1');
+        Route::post('day-thu', 'push')->name('push')->middleware('throttle:10,1');
+        Route::post('ket-qua', 'results')->name('results')->middleware('throttle:6,1');
+        Route::post('phieu/{voucher}/rut-lai', 'withdraw')->name('withdraw')->whereNumber('voucher');
+    });
     // Trợ lý học việc (chỉ Admin, kiểm tra trong controller): tình huống trợ lý chưa làm được + bài học
     Route::prefix('tro-ly-hoc-viec')->name('assistant_learning.')->controller(\App\Http\Controllers\AssistantLearningController::class)->group(function () {
         Route::get('/', 'index')->name('index');
@@ -540,4 +548,5 @@ Route::prefix('clear')->middleware(['auth', 'isAdmin'])->group(function () {
 
 Route::get('/clear/route', [ConfigController::class, 'clearRoute'])->middleware(['auth', 'isAdmin']);
 
-
+// MISA AMIS gọi về kết quả xử lý đề nghị sinh chứng từ (không đăng nhập; kiểm tra chữ ký HMAC; bỏ CSRF ở VerifyCsrfToken)
+Route::post('misa/callback', [\App\Http\Controllers\MisaController::class, 'callback'])->name('misa.callback')->middleware('throttle:60,1');
