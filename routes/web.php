@@ -341,6 +341,22 @@ Route::prefix('admin')->middleware(['auth'])->group(function () {
         Route::patch('{knowledge}', 'update')->name('update')->whereNumber('knowledge');
         Route::post('{knowledge}/trang-thai', 'status')->name('status')->whereNumber('knowledge');
     });
+    // Trợ lý học việc (chỉ Admin, kiểm tra trong controller): tình huống trợ lý chưa làm được + bài học
+    Route::prefix('tro-ly-hoc-viec')->name('assistant_learning.')->controller(\App\Http\Controllers\AssistantLearningController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('quet', 'scan')->name('scan')->middleware('throttle:6,1');
+        Route::post('tinh-huong/{gap}', 'updateGap')->name('gap')->whereNumber('gap');
+        Route::post('tinh-huong/{gap}/dong-y', 'approve')->name('approve')->whereNumber('gap');
+        Route::post('dong-y-tat-ca', 'approve')->name('approve_all');
+        Route::post('bai-hoc', 'storeLesson')->name('lesson_store');
+        Route::post('bai-hoc/{lesson}', 'updateLesson')->name('lesson')->whereNumber('lesson');
+    });
+    // Việc trợ lý soạn sẵn chờ xác nhận (nhập thu tiền nhiều đơn): bấm Đồng ý mới ghi
+    Route::prefix('tro-ly/xac-nhan')->name('assistant_action.')->middleware('access:debt_accountant')->controller(\App\Http\Controllers\AssistantActionController::class)->group(function () {
+        Route::get('{token}', 'show')->name('show')->where('token', '[A-Za-z0-9]+');
+        Route::post('{token}', 'apply')->name('apply')->where('token', '[A-Za-z0-9]+');
+        Route::post('{token}/huy', 'cancel')->name('cancel')->where('token', '[A-Za-z0-9]+');
+    });
     Route::prefix('cong-no-ct')->name('ct.')->middleware('access:debt_accountant')->controller(\App\Http\Controllers\CtReceivableController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('them', 'create')->name('create');

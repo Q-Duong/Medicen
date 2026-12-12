@@ -96,6 +96,8 @@ class AssistantController extends Controller
         $conversation->update(['last_message_at' => now()]);
 
         try {
+            // Cuộc trò chuyện mới: gửi kèm bài học Admin đã duyệt (trang Trợ lý học việc)
+            $lessonNote = !$conversation->claude_session_id ? app(\App\Services\Claude\Lessons::class)->noteFor($department) : null;
             if (!$conversation->claude_session_id) {
                 $conversation->update(['claude_session_id' => $this->runner->startSession(
                     $department,
@@ -106,7 +108,7 @@ class AssistantController extends Controller
 
             // Chỉ gửi câu hỏi rồi trả về ngay; trình duyệt gọi poll() tới khi có câu trả lời
             // (hosting cắt request giữ kết nối lâu, nên không chờ trả lời trong cùng request)
-            $state = $this->runner->begin($conversation->claude_session_id, $data['message'], $modeNote, $pageNote);
+            $state = $this->runner->begin($conversation->claude_session_id, $data['message'], $modeNote, $pageNote, $lessonNote);
         } catch (Throwable $e) {
             return $this->failTurn($department, $conversation, $e->getMessage());
         }

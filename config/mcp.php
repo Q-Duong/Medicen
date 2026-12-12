@@ -33,7 +33,7 @@ return [
     ],
 
     // Công cụ có ghi / sửa / tạo dữ liệu: không mở cho Claude cá nhân
-    'exclude_tools' => ['ghi_nho', 'cap_nhat_don_gia_mac_dinh', 'soan_hop_dong', 'sua_gia_don'],
+    'exclude_tools' => ['ghi_nho', 'cap_nhat_don_gia_mac_dinh', 'soan_hop_dong', 'sua_gia_don', 'soan_nhap_thu_tien'],
 
     // Hướng dẫn nghiệp vụ gửi kèm (công cụ huong_dan_nghiep_vu)
     'guides' => ['ke_toan', 'sales'],

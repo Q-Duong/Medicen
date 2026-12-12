@@ -115,6 +115,9 @@ class AdminMenu
                 $ai[] = $item($label, 'fas fa-robot', 'assistant.show', ['department' => $key], 'assistant.*', 'Hỏi đáp bằng AI');
             }
         }
+        if (AssistantAccess::isFullAdmin($user)) {
+            $ai[] = $item('Trợ lý học việc', 'fas fa-graduation-cap', 'assistant_learning.index', [], 'assistant_learning.*', 'Tình huống trợ lý chưa làm được, bài học');
+        }
         $sections[] = ['title' => 'Trợ lý AI', 'items' => $ai];
 
         // Quản trị

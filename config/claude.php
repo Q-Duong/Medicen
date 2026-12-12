@@ -29,6 +29,10 @@ return [
     // Số ngày giữ lịch sử chat với trợ lý (lệnh assistant:prune chạy mỗi ngày lúc 02:00)
     'history_days' => (int) env('CLAUDE_HISTORY_DAYS', 90),
 
+    // Trợ lý học việc (assistant:gaps): người nhận email tổng hợp tuần các tình huống trợ lý chưa làm được.
+    // Trống thì gửi email các tài khoản Admin đầy đủ quyền.
+    'gaps_mail_to' => array_filter(array_map('trim', explode(',', (string) env('ASSISTANT_GAPS_TO', '')))),
+
     // SubAdmin loại Admin (role 0/1, tên 'SubAdmin') chỉ dùng các trợ lý này, không xem lịch sử chat của người khác
     'subadmin_assistants' => ['ke_toan'],
 

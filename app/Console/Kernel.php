@@ -15,6 +15,9 @@ class Kernel extends ConsoleKernel
         // $schedule->command('inspire')->hourly();
         $schedule->command('reports:remind')->dailyAt('10:00');
         $schedule->command('assistant:prune')->dailyAt('02:00');
+        // Trợ lý học việc: quét chat tìm các lần trợ lý trả lời chưa được (18:30), thứ Hai gửi email tổng hợp
+        $schedule->command('assistant:gaps')->dailyAt('18:30')->days([0, 2, 3, 4, 5, 6])->withoutOverlapping(30);
+        $schedule->command('assistant:gaps --email')->mondays()->at('18:30')->withoutOverlapping(30);
         // Nhật ký hoạt động: lưu trữ tháng cũ ra Excel (gửi mail) rồi xóa, giữ trên web config('activity.keep_months') tháng
         $schedule->command('activity:archive')->monthlyOn(1, '02:00')->withoutOverlapping(60);
         $schedule->command('activity:prune')->monthlyOn(1, '02:30');

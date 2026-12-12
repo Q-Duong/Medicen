@@ -356,12 +356,35 @@ class AccountantTools implements DepartmentTools
             OrderLookupTool::definition(),
             CaseCountCheckTool::definition(),
             DebtAuditTool::definition(),
+            DataQueryTool::definition(),
+            [
+                'name' => 'soan_nhap_thu_tien',
+                'description' => 'Soạn sẵn việc NHẬP THU TIỀN nhiều đơn trên trang Công nợ (Đã thanh toán + Ngày TT + Hình thức) khi kế toán nhờ "nhập thu giúp", "cập nhật thu tiền các đơn này". '
+                    . 'KHÔNG ghi ngay: tạo link xác nhận, kế toán mở link kiểm tra bảng rồi bấm Đồng ý mới ghi. Mặc định thu đủ Còn nợ từng đơn; so_tien để thu một phần. '
+                    . 'Có ma_bang_ke thì lấy các đơn ở dòng khớp. Hỏi lại kế toán nếu chưa rõ ngày tiền về hoặc tài khoản nhận (hinh_thuc).',
+                'input_schema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'don' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => [
+                            'ma_don' => ['type' => 'integer'],
+                            'so_tien' => ['type' => 'integer', 'description' => 'Số thu lần này; bỏ trống = thu đủ còn nợ'],
+                        ], 'required' => ['ma_don'], 'additionalProperties' => false]],
+                        'ma_bang_ke' => ['type' => 'string', 'description' => 'Lấy các đơn ở dòng khớp của bảng kê này'],
+                        'ngay_tt' => ['type' => 'string', 'description' => 'Ngày tiền về YYYY-MM-DD'],
+                        'hinh_thuc' => ['type' => 'string', 'enum' => \App\Services\Accounting\PaymentDraft::METHODS, 'description' => 'Tài khoản nhận: HDB, AGRI, VCB, TM (tiền mặt)'],
+                        'so_tien_nhan' => ['type' => 'integer', 'description' => 'Số tiền thực nhận để so với tổng thu'],
+                    ],
+                    'required' => ['ngay_tt', 'hinh_thuc'],
+                    'additionalProperties' => false,
+                ],
+            ],
             [
                 'name' => 'doi_chieu_bang_ke',
                 'description' => 'Đối chiếu bảng kê / ủy nhiệm chi khách gửi khi chuyển tiền với trang Công nợ: từng số HĐ + số tiền → đơn nào, khớp Còn nợ không, '
                     . 'lệch (kèm gợi ý đơn cộng đúng số tiền), đã thu rồi (có thể trả trùng), không thấy HĐ; tổng so với số tiền nhận; link lọc Công nợ đúng các đơn. '
                     . 'Dùng ma_bang_ke khi kế toán vừa đọc ảnh bảng kê ở trang Công nợ (nút "Đọc bảng kê" / "Hỏi trợ lý" gửi kèm mã). '
-                    . 'Khi kế toán dán chữ (tin nhắn ngân hàng, dòng copy Excel / Zalo) thì tự tách từng số HĐ + số tiền vào dong. Chỉ đọc, không nhập thanh toán.',
+                    . 'Khi kế toán dán chữ (tin nhắn ngân hàng, dòng copy Excel / Zalo) thì tự tách từng số HĐ + số tiền vào dong. '
+                    . 'Cũng là cách LỌC trang Công nợ theo danh sách số HĐ: trả loc_cong_no = link mở Công nợ chỉ hiện đúng các đơn đó (số HĐ không kèm tiền: so_tien = 0). Chỉ đọc, không nhập thanh toán.',
                 'input_schema' => [
                     'type' => 'object',
                     'properties' => [
@@ -492,6 +515,8 @@ class AccountantTools implements DepartmentTools
             'doi_chieu_so_ca' => app(CaseCountCheckTool::class)->call($input),
             'soat_lech_cong_no' => app(DebtAuditTool::class)->call($input),
             'doi_chieu_bang_ke' => app(\App\Services\Accounting\PaymentListReader::class)->forAssistant($input),
+            'truy_van_du_lieu' => app(DataQueryTool::class)->call($input),
+            'soan_nhap_thu_tien' => app(\App\Services\Accounting\PaymentDraft::class)->forAssistant($input, $user),
             'kiem_tra_hoa_don' => app(\App\Services\Accounting\InvoiceCheck::class)->forAssistant($input),
             'kien_thuc_thue' => ['ket_qua' => app(\App\Services\Tax\TaxKnowledgeBase::class)->search($this->optString($input, 'tu_khoa'), $input['chu_de'] ?? null),
                 'ghi_chu' => 'Điều "Chờ xác nhận" là tham khảo (AI tìm web / nạp ban đầu), chưa được kế toán đối chiếu. Xem / xác nhận: ' . route('tax.index')],
