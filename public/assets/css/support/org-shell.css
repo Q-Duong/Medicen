@@ -663,3 +663,28 @@ a.app-bell__item.is-urgent .app-bell__count {
 .app-header .top-nav ul.top-menu > li.open > a.app-bell__btn i {
     color: var(--app-accent);
 }
+
+/* ---------- Menu trái: cuộn gốc của trình duyệt (bỏ niceScroll, xem org-shell.js) ---------- */
+#sidebar .leftside-navigation {
+    height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;   /* cuộn hết menu không kéo trang chính theo */
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: #d9d5ca transparent;
+    border-radius: 18px;
+}
+#sidebar .leftside-navigation::-webkit-scrollbar { width: 6px; }
+#sidebar .leftside-navigation::-webkit-scrollbar-thumb { background: #d9d5ca; border-radius: 6px; }
+#sidebar .leftside-navigation::-webkit-scrollbar-thumb:hover { background: #c4bfb2; }
+#sidebar .leftside-navigation::-webkit-scrollbar-track { background: transparent; }
+
+/* ---------- Popup (<dialog> mở dạng modal: Đọc bảng kê, …) đang mở thì trang chính không cuộn ---------- */
+html:has(dialog:modal),
+html:has(dialog:modal) body {
+    overflow: hidden !important;
+}
+dialog:modal {
+    overscroll-behavior: contain;
+}

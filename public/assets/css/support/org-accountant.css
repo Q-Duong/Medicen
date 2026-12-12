@@ -1582,7 +1582,7 @@ body.acc-filling * {
 .acc-pl__head h2 { margin: 0; font-size: 17px; font-weight: 700; }
 .acc-pl__head h2 i { color: #c96442; margin-right: 6px; }
 .acc-pl__x { border: 0; background: none; font-size: 26px; line-height: 1; color: #73716c; cursor: pointer; }
-.acc-pl__step { padding: 14px 20px 18px; overflow: auto; }
+.acc-pl__step { padding: 14px 20px 18px; overflow: auto; overscroll-behavior: contain; }
 .acc-pl__hint { margin: 0 0 12px; color: #5f5d58; font-size: 13.5px; line-height: 1.55; }
 .acc-pl__drop { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 26px 16px; border: 2px dashed #d9d5ca; border-radius: 14px; background: #faf9f5; text-align: center; cursor: pointer; font-weight: 400; }
 .acc-pl__drop i { font-size: 26px; color: #c96442; }
@@ -1609,7 +1609,7 @@ body.acc-filling * {
 .acc-pl b.ok { color: #1d7a3e; }
 .acc-pl b.bad { color: #c0392b; }
 .acc-pl b.info { color: #b45f06; }
-.acc-pl__table { max-height: 52vh; overflow: auto; border: 1px solid #eeebe3; border-radius: 12px; }
+.acc-pl__table { max-height: 52vh; overflow: auto; overscroll-behavior: contain; border: 1px solid #eeebe3; border-radius: 12px; }
 .acc-pl__table table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .acc-pl__table th { position: sticky; top: 0; z-index: 1; padding: 8px 10px; background: #faf9f5; border-bottom: 1px solid #e2ded3; text-align: left; font-weight: 700; white-space: nowrap; }
 .acc-pl__table td { padding: 7px 10px; border-bottom: 1px solid #f0ede6; vertical-align: top; }
@@ -1622,6 +1622,25 @@ body.acc-filling * {
 .acc-pl .acc-pl__go { border-color: #c96442; background: #c96442; color: #fff; }
 .acc-pl .acc-pl__go:hover { border-color: #b4573a; background: #b4573a; color: #fff; }
 .acc-pl .acc-pl__go:disabled { opacity: .45; cursor: not-allowed; }
+/* Lịch sử đọc bảng kê */
+.acc-pl__head { gap: 12px; }
+.acc-pl__tabs { display: flex; gap: 4px; margin-left: auto; padding: 3px; border-radius: 10px; background: #f3f1ea; }
+.acc-pl__tab { border: 0; background: none; padding: 5px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; color: #5f5d58; cursor: pointer; }
+.acc-pl__tab.is-on { background: #fff; color: #c96442; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.acc-pl__hsearch { margin-bottom: 10px; }
+.acc-pl__hsearch input { width: 100%; height: 38px; padding: 0 12px; border: 1px solid #d9d5ca; border-radius: 10px; font-size: 14px; outline: none; -webkit-appearance: none; appearance: none; background: #fff; }
+.acc-pl__hsearch input:focus { border-color: #c96442; }
+.acc-pl__htable { max-height: 60vh; }
+.acc-pl__hrow { cursor: pointer; }
+.acc-pl__hrow:hover td { background: #fbefe9; }
+.acc-pl__htable .ok { color: #1d7a3e; font-weight: 600; }
+.acc-pl__htable .bad { color: #b42318; font-weight: 600; }
+.acc-pl__htable .warn { color: #a15c07; font-weight: 600; }
+.acc-pl__hbtn { border: 1px solid #d9d5ca; background: #fff; border-radius: 8px; padding: 3px 10px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.acc-pl__meta { margin-bottom: 8px; color: #73716c; font-size: 12.5px; }
+.acc-pl__meta:empty { display: none; }
+.acc-pl__meta a { color: #c96442; font-weight: 600; }
+.acc-pl__meta i { margin-right: 4px; }
 
 /* Nút "Bỏ lọc" cạnh Xuất Excel: không có lọc thì ẩn (.acc-btn đặt display nên phải ép) */
 .acc-btn.acc-clearfilter[hidden] { display: none !important; }

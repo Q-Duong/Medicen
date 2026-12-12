@@ -5,8 +5,10 @@ namespace App\Services\Accounting;
 use Anthropic\Client;
 use Anthropic\Messages\TextBlock;
 use Carbon\Carbon;
+use App\Models\PaymentListRead;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -193,19 +195,152 @@ TXT;
     }
 
     /**
-     * Lưu kết quả 7 ngày (mã bảng kê): trang Công nợ lọc theo ?todo=bang_ke&bk=<mã>, trợ lý xem lại bằng doi_chieu_bang_ke(ma_bang_ke).
-     * Thêm vào kết quả: ma_bang_ke, filter_url.
+     * Lưu kết quả: bảng payment_list_reads (lịch sử, xem lại lâu dài) + cache 7 ngày cho lọc nhanh.
+     * Trang Công nợ lọc theo ?todo=bang_ke&bk=<mã>, trợ lý xem lại bằng doi_chieu_bang_ke(ma_bang_ke).
+     * Thêm vào kết quả: ma_bang_ke, filter_url, read_at, read_by. $meta: source (anh | tro_ly), user_id, file_names.
      */
-    public function remember(array $result): array
+    public function remember(array $result, array $meta = []): array
     {
         $token = Str::random(16);
-        $label = trim(($result['unit'] ?: ($result['payer'] ?: 'khách')) . ' · ' . count($result['lines']) . ' dòng'
-            . ($result['sum_lines'] > 0 ? ' · ' . number_format($result['sum_lines'], 0, ',', '.') . ' đ' : ''));
         $result['ma_bang_ke'] = $token;
-        $result['filter_url'] = route('accountant.index', ['todo' => 'bang_ke', 'bk' => $token, 'bk_label' => $label]);
-        Cache::put(self::CACHE_PREFIX . $token, ['ids' => $result['order_ids'], 'label' => $label, 'result' => $result], now()->addDays(self::CACHE_DAYS));
+        $result['filter_url'] = $this->filterUrl($token, $result);
+        $result['read_at'] = now()->format('d/m/Y H:i');
+        $result['read_by'] = optional(auth()->user())->name;
+        $result['source'] = $meta['source'] ?? 'anh';
+        try {
+            PaymentListRead::create([
+                'token' => $token,
+                'source' => $result['source'],
+                'user_id' => $meta['user_id'] ?? auth()->id(),
+                'file_names' => isset($meta['file_names']) ? mb_substr(implode(', ', (array) $meta['file_names']), 0, 1000) : null,
+            ] + $this->columns($result));
+        } catch (\Throwable $e) {
+            Log::warning('Lưu lịch sử bảng kê lỗi', ['error' => $e->getMessage()]); // chưa chạy migration: vẫn dùng cache
+        }
+        $this->cache($token, $result);
 
         return $result;
+    }
+
+    /** Kết quả đã lưu theo mã bảng kê (cache, hết hạn thì lấy lịch sử); null nếu không có. */
+    public function load(string $token): ?array
+    {
+        $token = preg_replace('/[^A-Za-z0-9]/', '', $token);
+        if ($token === '') {
+            return null;
+        }
+        $saved = Cache::get(self::CACHE_PREFIX . $token);
+        if (!empty($saved['result'])) {
+            return $saved['result'];
+        }
+        $row = PaymentListRead::with('user:id,name')->where('token', $token)->first();
+        if (!$row) {
+            return null;
+        }
+        $r = $this->fromRow($row);
+        $this->cache($token, $r);
+
+        return $r;
+    }
+
+    /** Mã đơn của bảng kê (bộ lọc Công nợ ?todo=bang_ke). */
+    public function orderIds(string $token): array
+    {
+        return array_map('intval', ($this->load($token)['order_ids'] ?? []));
+    }
+
+    /** Đối chiếu lại các dòng đã đọc với Công nợ hiện tại (không gọi AI): sau khi kế toán nhập thanh toán / sửa số HĐ. */
+    public function rematch(string $token): ?array
+    {
+        $row = PaymentListRead::where('token', preg_replace('/[^A-Za-z0-9]/', '', $token))->first();
+        if (!$row) {
+            return null;
+        }
+        $old = $row->result;
+        $r = $this->match([
+            'lines' => collect($old['lines'] ?? [])->map(fn ($l) => ['so_hd' => $l['so_hd'], 'ngay_hd' => $l['ngay_hd'] ?? null, 'so_tien' => (int) ($l['so_tien'] ?? 0), 'noi_dung' => $l['noi_dung'] ?? ''])->all(),
+            'total' => $old['total_on_list'] ?? null, 'payer' => $old['payer'] ?? null, 'date' => $old['date'] ?? null,
+            'readable' => $old['readable'] ?? true, 'note' => $old['note'] ?? null,
+        ]);
+        $r['amount_received'] = $old['amount_received'] ?? null;
+        $r['ma_bang_ke'] = $row->token;
+        $r['filter_url'] = $this->filterUrl($row->token, $r);
+        $r['read_at'] = $old['read_at'] ?? $row->created_at->format('d/m/Y H:i');
+        $r['read_by'] = $old['read_by'] ?? null;
+        $r['source'] = $row->source;
+        $r['rematched_at'] = now()->format('d/m/Y H:i');
+        $row->update(['rematched_at' => now()] + $this->columns($r));
+        $this->cache($row->token, $r);
+
+        return $r;
+    }
+
+    /** Lịch sử đọc bảng kê, mới nhất trước; $q tìm theo đơn vị / bên trả / tên file / số HĐ. */
+    public function history(?string $q = null, int $limit = 100): array
+    {
+        $q = trim((string) $q);
+
+        return PaymentListRead::with('user:id,name')
+            ->when($q !== '', fn ($w) => $w->where(fn ($x) => $x->where('unit', 'like', "%$q%")->orWhere('payer', 'like', "%$q%")
+                ->orWhere('file_names', 'like', "%$q%")->orWhere('result', 'like', '%"so_hd":"' . addcslashes($q, '%_"\\') . '%')))
+            ->latest('id')->limit($limit)
+            ->get(['id', 'token', 'source', 'user_id', 'unit', 'payer', 'list_date', 'line_count', 'sum_lines', 'amount_received', 'counts', 'order_ids', 'file_names', 'rematched_at', 'created_at'])
+            ->map(fn ($r) => [
+                'token' => $r->token,
+                'source' => $r->source,
+                'at' => $r->created_at->format('d/m/Y H:i'),
+                'by' => optional($r->user)->name,
+                'unit' => $r->unit,
+                'payer' => $r->payer,
+                'date' => optional($r->list_date)->format('d/m/Y'),
+                'lines' => $r->line_count,
+                'sum' => (int) $r->sum_lines,
+                'received' => $r->amount_received !== null ? (int) $r->amount_received : null,
+                'counts' => $r->counts ?: [],
+                'orders' => count($r->order_ids ?: []),
+                'files' => $r->file_names,
+                'rematched_at' => optional($r->rematched_at)->format('d/m/Y H:i'),
+            ])->all();
+    }
+
+    private function filterUrl(string $token, array $r): string
+    {
+        $label = trim(($r['unit'] ?: ($r['payer'] ?: 'khách')) . ' · ' . count($r['lines']) . ' dòng'
+            . ($r['sum_lines'] > 0 ? ' · ' . number_format($r['sum_lines'], 0, ',', '.') . ' đ' : ''));
+
+        return route('accountant.index', ['todo' => 'bang_ke', 'bk' => $token, 'bk_label' => $label]);
+    }
+
+    private function cache(string $token, array $r): void
+    {
+        Cache::put(self::CACHE_PREFIX . $token, ['ids' => $r['order_ids'], 'result' => $r], now()->addDays(self::CACHE_DAYS));
+    }
+
+    private function columns(array $r): array
+    {
+        return [
+            'unit' => $r['unit'] ? mb_substr($r['unit'], 0, 250) : null,
+            'payer' => $r['payer'] ? mb_substr($r['payer'], 0, 250) : null,
+            'list_date' => is_string($r['date'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $r['date']) ? $r['date'] : null,
+            'line_count' => count($r['lines']),
+            'sum_lines' => (int) $r['sum_lines'],
+            'amount_received' => $r['amount_received'] ?? null,
+            'counts' => $r['counts'],
+            'order_ids' => array_values($r['order_ids']),
+            'result' => $r,
+        ];
+    }
+
+    private function fromRow(PaymentListRead $row): array
+    {
+        $r = $row->result;
+        $r['ma_bang_ke'] = $row->token;
+        $r['filter_url'] = $r['filter_url'] ?? $this->filterUrl($row->token, $r);
+        $r['read_at'] = $r['read_at'] ?? $row->created_at->format('d/m/Y H:i');
+        $r['read_by'] = $r['read_by'] ?? optional($row->user)->name;
+        $r['rematched_at'] = optional($row->rematched_at)->format('d/m/Y H:i');
+
+        return $r;
     }
 
     /**
@@ -216,11 +351,10 @@ TXT;
     {
         $token = preg_replace('/[^A-Za-z0-9]/', '', (string) ($input['ma_bang_ke'] ?? ''));
         if ($token !== '') {
-            $saved = Cache::get(self::CACHE_PREFIX . $token);
-            if (!$saved || empty($saved['result'])) {
-                return ['loi' => 'Không tìm thấy bảng kê mã ' . $token . ' (chỉ lưu ' . self::CACHE_DAYS . ' ngày). Nhờ kế toán đọc lại ở trang Công nợ → "Đọc bảng kê".'];
+            $r = $this->load($token);
+            if (!$r) {
+                return ['loi' => 'Không tìm thấy bảng kê mã ' . $token . '. Xem lịch sử ở trang Công nợ → "Đọc bảng kê" → Lịch sử, hoặc nhờ kế toán đọc lại.'];
             }
-            $r = $saved['result'];
         } else {
             $lines = collect((array) ($input['dong'] ?? []))->map(fn ($l) => [
                 'so_hd' => trim((string) ($l['so_hd'] ?? '')),
@@ -231,8 +365,9 @@ TXT;
             if (!$lines) {
                 return ['loi' => 'Cần ma_bang_ke hoặc danh sách dong (so_hd, so_tien).'];
             }
-            $r = $this->remember($this->match(['lines' => $lines, 'total' => null, 'payer' => null, 'date' => null, 'readable' => true, 'note' => null]));
-            $r['amount_received'] = null;
+            $m = $this->match(['lines' => $lines, 'total' => null, 'payer' => null, 'date' => null, 'readable' => true, 'note' => null]);
+            $m['amount_received'] = ((int) ($input['so_tien_nhan'] ?? 0)) ?: null;
+            $r = $this->remember($m, ['source' => 'tro_ly']);
         }
         $received = (int) ($input['so_tien_nhan'] ?? 0) ?: ($r['amount_received'] ?? null);
         $oweAll = (int) collect($r['lines'])->sum('web_owe');
@@ -240,6 +375,7 @@ TXT;
 
         return [
             'ma_bang_ke' => $r['ma_bang_ke'] ?? $token,
+            'doc_luc' => $r['read_at'] ?? null, 'nguoi_doc' => $r['read_by'] ?? null, 'doi_chieu_lai_luc' => $r['rematched_at'] ?? null,
             'loc_cong_no' => $r['filter_url'] ?? null,
             'don_vi' => $r['unit'], 'ben_tra' => $r['payer'], 'ngay_lap' => $r['date'], 'ghi_chu_ai_doc' => $r['note'],
             'so_dong' => count($r['lines']),

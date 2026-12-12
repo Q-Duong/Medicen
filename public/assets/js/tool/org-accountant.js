@@ -3287,8 +3287,11 @@ $(document).on("input change", "input.accountant_number, input.accountant_date",
 
     function step(name) {
         dlg.querySelectorAll("[data-pl-step]").forEach((el) => { el.hidden = el.dataset.plStep !== name; });
+        const tab = name === "history" ? "history" : (name === "result" && last && last.fromHistory ? "history" : "pick");
+        dlg.querySelectorAll("[data-pl-tab]").forEach((el) => el.classList.toggle("is-on", el.dataset.plTab === tab));
     }
-    function err(msg) { $("[data-pl-err]").textContent = msg || ""; }
+    function err(msg) { dlg.querySelectorAll("[data-pl-err]").forEach((el) => { el.textContent = msg || ""; }); }
+    function wait(msg) { $("[data-pl-waitmsg]").textContent = msg; step("wait"); }
     function renderFiles() {
         $("[data-pl-list]").innerHTML = files.map((f, i) => '<span class="acc-pl__file"><i class="fa-solid ' + (f.type.startsWith("image/") ? "fa-image" : "fa-file") + '"></i> '
             + esc(f.name) + ' <button type="button" data-pl-rm="' + i + '" aria-label="Bỏ">&times;</button></span>').join("");
@@ -3343,6 +3346,16 @@ $(document).on("input change", "input.accountant_number, input.accountant_date",
         if (rm) { e.preventDefault(); files.splice(Number(rm.dataset.plRm), 1); renderFiles(); }
         if (e.target.closest("[data-pl-again]")) { e.preventDefault(); reset(); }
         if (e.target.closest("[data-pl-ask]")) { e.preventDefault(); ask(); }
+        const tab = e.target.closest("[data-pl-tab]");
+        if (tab) {
+            e.preventDefault();
+            if (tab.dataset.plTab === "history") loadHistory();
+            else if (last && !last.fromHistory) step("result");
+            else reset();
+        }
+        const open = e.target.closest("[data-pl-open-token]");
+        if (open) { e.preventDefault(); show(open.dataset.plOpenToken, false); }
+        if (e.target.closest("[data-pl-rematch]")) { e.preventDefault(); if (last) show(last.ma_bang_ke, true, last.fromHistory); }
     });
     $("[data-pl-files]").addEventListener("change", (e) => { add(e.target.files); e.target.value = ""; });
     const drop = $(".acc-pl__drop");
@@ -3413,9 +3426,66 @@ $(document).on("input change", "input.accountant_number, input.accountant_date",
         a.hidden = !(r.order_ids && r.order_ids.length);
         a.innerHTML = '<i class="fa-solid fa-filter"></i> Lọc Công nợ ' + (r.order_ids ? r.order_ids.length : 0) + " đơn này";
         last = r;
+        $("[data-pl-meta]").innerHTML = r.read_at ? '<i class="fa-solid fa-clock-rotate-left"></i> Đọc lúc ' + esc(r.read_at) + (r.read_by ? " · " + esc(r.read_by) : "")
+            + (r.source === "tro_ly" ? " · qua Trợ lý" : "")
+            + (r.rematched_at ? ' · <b>đối chiếu lại lúc ' + esc(r.rematched_at) + "</b> (theo Công nợ hiện tại)" : "")
+            + (r.fromHistory ? ' · <a href="#" data-pl-tab="history">← về Lịch sử</a>' : "") : "";
         const askBtn = $("[data-pl-ask]");
         if (askBtn) askBtn.hidden = typeof window.assistantAsk !== "function";
         step("result");
+    }
+
+    // ---------- Lịch sử đọc bảng kê (cả phòng kế toán) ----------
+    let qTimer = null;
+    async function loadHistory() {
+        step("history");
+        const box = $("[data-pl-history]");
+        const q = $("[data-pl-q]").value.trim();
+        try {
+            const res = await fetch(dlg.dataset.historyUrl + (q ? "?q=" + encodeURIComponent(q) : ""), { headers: { Accept: "application/json" } });
+            const j = await res.json();
+            const items = j.items || [];
+            if (!items.length) {
+                box.innerHTML = '<div class="acc-pl__wait">' + (q ? "Không có bảng kê nào khớp “" + esc(q) + "”." : "Chưa có lần đọc bảng kê nào.") + "</div>";
+                return;
+            }
+            box.innerHTML = '<table><thead><tr><th>Đọc lúc</th><th>Người đọc</th><th>Đơn vị / bên trả</th><th class="num">Dòng</th><th class="num">Cộng</th><th>Đối chiếu</th><th></th></tr></thead><tbody>'
+                + items.map((h) => {
+                    const c = h.counts || {};
+                    const bad = (c.lech || 0) + (c.khong_thay || 0);
+                    return '<tr class="acc-pl__hrow" data-pl-open-token="' + esc(h.token) + '"><td>' + esc(h.at) + (h.rematched_at ? '<div class="acc-pl__sub">đối chiếu lại ' + esc(h.rematched_at) + "</div>" : "")
+                        + "</td><td>" + esc(h.by || "—") + (h.source === "tro_ly" ? '<div class="acc-pl__sub">qua Trợ lý</div>' : "")
+                        + "</td><td><b>" + esc(h.unit || h.payer || "—") + "</b>" + (h.unit && h.payer ? '<div class="acc-pl__sub">' + esc(h.payer) + "</div>" : "")
+                        + (h.files ? '<div class="acc-pl__sub">' + esc(h.files) + "</div>" : "")
+                        + '</td><td class="num">' + h.lines + '</td><td class="num">' + fmt(h.sum) + (h.received ? '<div class="acc-pl__sub">nhận ' + fmt(h.received) + "</div>" : "")
+                        + '</td><td><span class="ok">' + (c.khop || 0) + " khớp</span>" + (bad ? ' · <span class="bad">' + bad + " cần xem</span>" : "")
+                        + (c.da_thu ? ' · <span class="warn">' + c.da_thu + " đã thu</span>" : "") + (c.chua_ro_tien ? " · " + c.chua_ro_tien + " chưa rõ tiền" : "")
+                        + '</td><td><button type="button" class="acc-pl__hbtn">Xem</button></td></tr>';
+                }).join("") + "</tbody></table>";
+        } catch (x) {
+            box.innerHTML = '<div class="acc-pl__wait">Không tải được lịch sử, thử lại.</div>';
+        }
+    }
+    $("[data-pl-q]").addEventListener("input", () => { clearTimeout(qTimer); qTimer = setTimeout(loadHistory, 350); });
+    $("[data-pl-q]").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(qTimer); loadHistory(); } });
+
+    async function show(tok, rematch, fromHistory = true) {
+        const btn = $("[data-pl-rematch]");
+        if (rematch) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang đối chiếu…'; }
+        else wait("Đang mở bảng kê…");
+        err("");
+        try {
+            const res = await fetch(dlg.dataset.historyUrl + "/" + encodeURIComponent(tok) + (rematch ? "?rematch=1" : ""), { headers: { Accept: "application/json" } });
+            const j = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(j.message || "Không mở được bảng kê này.");
+            j.fromHistory = fromHistory;
+            render(j);
+        } catch (x) {
+            if (rematch) err(x.message); else { loadHistory(); }
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-arrows-rotate"></i> Đối chiếu lại';
+        }
     }
 
     $("[data-pl-read]").addEventListener("click", async (e) => {
@@ -3424,7 +3494,7 @@ $(document).on("input change", "input.accountant_number, input.accountant_date",
         const fd = new FormData();
         files.forEach((f) => fd.append("files[]", f, f.name));
         fd.append("amount", $("[data-pl-amount]").value);
-        step("wait");
+        wait("AI đang đọc bảng kê… thường mất 15–40 giây.");
         try {
             const res = await fetch(dlg.dataset.url, { method: "POST", body: fd, headers: { "X-CSRF-TOKEN": token, Accept: "application/json" } });
             const j = await res.json().catch(() => ({}));

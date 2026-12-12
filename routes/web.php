@@ -450,6 +450,8 @@ Route::prefix('admin')->middleware(['auth'])->group(function () {
             Route::post('filter-options', [AccountantController::class, 'getFilterOptions'])->name('accountant.filter_options');
             // Đọc bảng kê / UNC khách gửi (AI) → lọc Công nợ đúng các đơn
             Route::post('doc-bang-ke', [\App\Http\Controllers\PaymentListController::class, 'read'])->name('accountant.payment_list')->middleware('throttle:10,1');
+            Route::get('bang-ke', [\App\Http\Controllers\PaymentListController::class, 'history'])->name('accountant.payment_list.history');
+            Route::get('bang-ke/{token}', [\App\Http\Controllers\PaymentListController::class, 'show'])->name('accountant.payment_list.show')->where('token', '[A-Za-z0-9]+');
         });
 
         //Reports

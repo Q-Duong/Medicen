@@ -71,3 +71,39 @@
         if (document.visibilityState === 'visible') load(false);
     });
 })();
+
+// Menu trái cuộn bằng thanh cuộn gốc của trình duyệt (mượt, theo đúng touchpad / chuột). left-side.min.js gắn niceScroll
+// cho .leftside-navigation lúc mở trang và mỗi lần bấm ☰ — niceScroll tự giả lập cuộn có quán tính nên thấy chậm, trễ.
+// Chặn riêng phần menu (khung khác vẫn dùng niceScroll nếu có); CSS ở org-shell.css (.leftside-navigation).
+(function () {
+    const $ = window.jQuery;
+    if (!$ || !$.fn || !$.fn.niceScroll) return;
+    const orig = $.fn.niceScroll;
+    $.fn.niceScroll = function () {
+        if (this.is && this.is('.leftside-navigation')) return this;
+        return orig.apply(this, arguments);
+    };
+    $(function () {
+        const nav = $('.leftside-navigation');
+        if (nav.getNiceScroll && nav.getNiceScroll().length) nav.getNiceScroll().remove();
+    });
+})();
+
+// Mở trang / tải lại: menu trái tự cuộn tới mục đang chọn (đặt ở giữa khung), khỏi phải cuộn tìm lại từ đầu.
+// Chạy sau khi menu con (dcAccordion) mở xong; mục đã nằm trọn trong khung thì giữ nguyên.
+(function () {
+    function reveal() {
+        const nav = document.querySelector('#sidebar .leftside-navigation');
+        if (!nav || nav.scrollHeight <= nav.clientHeight) return;
+        const items = nav.querySelectorAll('a.active, li.active > a');
+        const item = items[items.length - 1];
+        if (!item) return;
+        const n = nav.getBoundingClientRect();
+        const r = item.getBoundingClientRect();
+        if (r.top >= n.top + 8 && r.bottom <= n.bottom - 8) return;
+        nav.scrollTop += r.top - n.top - (nav.clientHeight - r.height) / 2;
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(reveal, 0));
+    else setTimeout(reveal, 0);
+    window.addEventListener('load', reveal, { once: true });
+})();

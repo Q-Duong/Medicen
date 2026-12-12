@@ -270,8 +270,7 @@ final class AccountantBuilder extends Builder
             $query->whereIn('accountants.order_id', $rows->pluck('id')->all() ?: [0]);
         } elseif ($todo === 'bang_ke') {
             // Mở từ "Đọc bảng kê" (PaymentListController): đúng các đơn có số HĐ trong bảng kê khách gửi
-            $bk = \Illuminate\Support\Facades\Cache::get(\App\Services\Accounting\PaymentListReader::CACHE_PREFIX . preg_replace('/[^A-Za-z0-9]/', '', (string) ($params['bk'] ?? '')));
-            $query->whereIn('accountants.order_id', ($bk['ids'] ?? []) ?: [0]);
+            $query->whereIn('accountants.order_id', app(\App\Services\Accounting\PaymentListReader::class)->orderIds((string) ($params['bk'] ?? '')) ?: [0]);
         } elseif ($todo === 'overdue') {
             // Nợ = đã có số hóa đơn, chưa thanh toán (đơn chưa xuất HĐ không phải nợ — xem "chưa xuất hóa đơn")
             $query->where('accountants.accountant_status', 0)

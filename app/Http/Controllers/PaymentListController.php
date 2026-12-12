@@ -59,7 +59,7 @@ class PaymentListController extends Controller
         $amount = (int) preg_replace('/\D/', '', (string) $request->input('amount'));
         $result['amount_received'] = $amount ?: null;
 
-        $result = $reader->remember($result);
+        $result = $reader->remember($result, ['source' => 'anh', 'user_id' => Auth::id(), 'file_names' => array_column($saved, 'name')]);
         $label = trim(($result['unit'] ?: ($result['payer'] ?: 'khách')) . ' · ' . count($result['lines']) . ' dòng · '
             . number_format($result['sum_lines'], 0, ',', '.') . ' đ');
 
@@ -67,5 +67,19 @@ class PaymentListController extends Controller
             . ' (' . ($result['counts']['khop'] ?? 0) . ' khớp, ' . ($result['counts']['lech'] ?? 0) . ' lệch, ' . ($result['counts']['khong_thay'] ?? 0) . ' không thấy)');
 
         return response()->json($result);
+    }
+
+    /** Lịch sử đọc bảng kê (mọi người trong phòng kế toán), tìm theo đơn vị / bên trả / tên file / số HĐ. */
+    public function history(Request $request, PaymentListReader $reader)
+    {
+        return response()->json(['items' => $reader->history(mb_substr((string) $request->query('q', ''), 0, 60))]);
+    }
+
+    /** Xem lại một lần đọc. ?rematch=1: đối chiếu lại các dòng với Công nợ hiện tại (không gọi AI). */
+    public function show(Request $request, PaymentListReader $reader, string $token)
+    {
+        $r = $request->boolean('rematch') ? $reader->rematch($token) : $reader->load($token);
+
+        return $r ? response()->json($r) : response()->json(['message' => 'Không tìm thấy bảng kê này.'], 404);
     }
 }
