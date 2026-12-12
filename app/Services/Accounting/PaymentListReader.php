@@ -205,7 +205,7 @@ TXT;
         $result['ma_bang_ke'] = $token;
         $result['filter_url'] = $this->filterUrl($token, $result);
         $result['read_at'] = now()->format('d/m/Y H:i');
-        $result['read_by'] = optional(auth()->user())->name;
+        $result['read_by'] = optional(auth()->user())->display_name; // họ tên ở hồ sơ (vd "Huỳnh Quốc Dương"), không phải tên tài khoản
         $result['source'] = $meta['source'] ?? 'anh';
         try {
             PaymentListRead::create([
@@ -233,7 +233,7 @@ TXT;
         if (!empty($saved['result'])) {
             return $saved['result'];
         }
-        $row = PaymentListRead::with('user:id,name')->where('token', $token)->first();
+        $row = PaymentListRead::with('user:id,name,profile_id', 'user.profile')->where('token', $token)->first();
         if (!$row) {
             return null;
         }
@@ -280,7 +280,7 @@ TXT;
     {
         $q = trim((string) $q);
 
-        return PaymentListRead::with('user:id,name')
+        return PaymentListRead::with('user:id,name,profile_id', 'user.profile')
             ->when($q !== '', fn ($w) => $w->where(fn ($x) => $x->where('unit', 'like', "%$q%")->orWhere('payer', 'like', "%$q%")
                 ->orWhere('file_names', 'like', "%$q%")->orWhere('result', 'like', '%"so_hd":"' . addcslashes($q, '%_"\\') . '%')))
             ->latest('id')->limit($limit)
@@ -289,7 +289,7 @@ TXT;
                 'token' => $r->token,
                 'source' => $r->source,
                 'at' => $r->created_at->format('d/m/Y H:i'),
-                'by' => optional($r->user)->name,
+                'by' => optional($r->user)->display_name,
                 'unit' => $r->unit,
                 'payer' => $r->payer,
                 'date' => optional($r->list_date)->format('d/m/Y'),
@@ -337,7 +337,7 @@ TXT;
         $r['ma_bang_ke'] = $row->token;
         $r['filter_url'] = $r['filter_url'] ?? $this->filterUrl($row->token, $r);
         $r['read_at'] = $r['read_at'] ?? $row->created_at->format('d/m/Y H:i');
-        $r['read_by'] = $r['read_by'] ?? optional($row->user)->name;
+        $r['read_by'] = optional($row->user)->display_name ?? ($r['read_by'] ?? null);
         $r['rematched_at'] = optional($row->rematched_at)->format('d/m/Y H:i');
 
         return $r;
