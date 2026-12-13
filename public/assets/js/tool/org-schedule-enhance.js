@@ -189,7 +189,7 @@
         var body = d.querySelector('.sch-drawer__body');
         body.innerHTML = '';
         body.appendChild(acc);
-        var total = '';
+        var total = '', missing = 0;
         acc.querySelectorAll('.account-content').forEach(function (card) {
             var title = card.querySelector('.account-title');
             var val = card.querySelector('.account-content-child');
@@ -199,11 +199,14 @@
             card.classList.toggle('is-zero', num === 0);
             card.classList.toggle('is-total', label.indexOf('tổng số hình') === 0 || label.indexOf('tổng số cas chụp') === 0);
             if (label.indexOf('tổng số cas chụp') === 0) total = num.toLocaleString('vi-VN');
+            if (label.indexOf('đơn chưa nhập số cas') === 0) missing = num;
         });
         d.querySelector('.sch-drawer__sub').textContent = sel ? 'Tháng ' + sel.month + '/' + sel.year : '';
         if (btn) {
             btn.hidden = false;
-            btn.innerHTML = '<i class="fas fa-chart-bar"></i> Tổng hợp' + (total ? ' <b>' + total + ' cas</b>' : '');
+            // Lịch KTV: còn đơn đã qua ngày chụp chưa nhập số cas → nhắc ngay trên nút (bấm mở ngăn, có danh sách đơn)
+            btn.innerHTML = '<i class="fas fa-chart-bar"></i> Tổng hợp' + (total ? ' <b>' + total + ' cas</b>' : '')
+                + (missing ? ' <span class="sch-tools__miss" title="Đơn đã qua ngày chụp, chưa nhập số cas">' + missing + ' đơn chưa nhập</span>' : '');
         }
     }
 

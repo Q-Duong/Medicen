@@ -214,10 +214,17 @@ class ScheduleTechniciansController extends Controller
 			$single = false;
 		}
 
+		// Đơn đã qua ngày chụp mà KTV chưa nhập số ca thực tế (chấm công sẽ thiếu): nhắc từng KTV (KTV 1 hoặc KTV 2)
+		$missing = [];
+		foreach ($timekeeping->missingActual($month, $orders) as $o) {
+			foreach (array_unique(array_filter([trim((string) $o->car_ktv_name_1), trim((string) $o->car_ktv_name_2)])) as $n) {
+				$missing[self::nameKey($n)][] = ['id' => $o->id, 'day' => Carbon::parse($o->ord_start_day)->format('d/m'), 'unit' => $o->unit];
+			}
+		}
 		$row = fn ($name) => $summary->get(self::nameKey($name), [
 			'nhan_vien' => $name, 'tong_so_ca' => 0, 'so_ca_ktv' => 0, 'so_ca_tx_phu_ktv' => 0,
 			'o_lai_dem' => 0, 'cong_tac_tren_250' => 0, 'du_kien' => 0,
-		]);
+		]) + ['missing' => $missing[self::nameKey($name)] ?? []];
 
 		return view('pages.client.schedule.technicians.stats', [
 			'ktvRows' => $ktvNames->map($row)->values(),
@@ -229,6 +236,11 @@ class ScheduleTechniciansController extends Controller
 	/** Tên KTV trên lịch của tài khoản đang đăng nhập: họ tên trong hồ sơ trùng một KTV ở danh sách Nhân viên (staffs) */
 	private function ownKtvName($user): ?string
 	{
+		// Trang Nhân viên đã gắn tài khoản cho KTV: dùng luôn, khỏi so họ tên
+		$linked = $user ? Staff::where('user_id', $user->id)->where('staff_role', 'KTV')->value('staff_name') : null;
+		if ($linked !== null) {
+			return trim($linked);
+		}
 		$profile = $user?->profile;
 		if (!$profile) {
 			return null;

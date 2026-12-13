@@ -13,7 +13,8 @@
             ['Cas cả tháng (đã chụp + dự kiến)', $r['so_ca_ktv'] + $r['du_kien']],
             ['Ở lại đêm (ngày)', $r['o_lai_dem']],
             ['Công tác trên 250km (lần)', $r['cong_tac_tren_250']],
-        ]];
+            ['Đơn chưa nhập số cas', count($r['missing']), 'warn'],
+        ], 'missing' => $single ? $r['missing'] : []];
     }
     foreach ($driverRows as $r) {
         $driverGroups[] = ['title' => $r['nhan_vien'], 'items' => [
@@ -40,6 +41,15 @@
             .accountant.ktv-sum .account-header-title h3,
             .sch-drawer .accountant.ktv-sum .account-header-title h3 { display: flex; align-items: center; gap: 8px; margin: 0;
                 color: var(--sh-ink, #1f1e1d); font-size: 16px; font-weight: 700; letter-spacing: 0; text-transform: none; }
+            .accountant.ktv-sum .account-content.ks-warn { border-color: #f0c58a; background: #fff7ec; }
+            .accountant.ktv-sum .account-content.ks-warn .account-content-child { color: #b45309; }
+            .accountant.ktv-sum .ks-missing { margin: 10px 0 0; }
+            .accountant.ktv-sum .ks-missing p { margin: 0 0 6px; color: #8a4b00; font-size: 13px; font-weight: 600; }
+            .accountant.ktv-sum .ks-missing ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+            .accountant.ktv-sum .ks-missing button { width: 100%; display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px;
+                border: 1px solid #f0c58a; border-radius: 10px; background: #fff; color: #1f1e1d; font-size: 13.5px; text-align: left; cursor: pointer; }
+            .accountant.ktv-sum .ks-missing button:hover { background: #fff7ec; }
+            .accountant.ktv-sum .ks-missing button span { color: #73716c; }
             .accountant.ktv-sum .account-header-title h3::before { content: ""; width: 4px; height: 18px; border-radius: 2px;
                 background: var(--sh-accent, #c96442); }
         </style>
@@ -55,15 +65,28 @@
                         </div>
                     </div>
                     <div class="row">
-                        @foreach ($g['items'] as [$label, $value])
+                        @foreach ($g['items'] as $it)
+                            @php [$label, $value] = $it; @endphp
                             <div class="col-lg-3 col-md-6">
-                                <div class="account-content">
+                                <div class="account-content{{ ($it[2] ?? '') === 'warn' && $value > 0 ? ' ks-warn' : '' }}">
                                     <span class="account-title">{{ $label }}: </span>
                                     <span class="account-content-child">{{ $fmt($value) }}</span>
                                 </div>
                             </div>
                         @endforeach
                     </div>
+                    @if (!empty($g['missing']))
+                        <div class="ks-missing">
+                            <p>Đã qua ngày chụp, chưa nhập số cas (bấm để mở đơn):</p>
+                            <ul>
+                                @foreach ($g['missing'] as $m)
+                                    <li><button type="button" class="ks-missing-open" data-order="{{ $m['id'] }}">
+                                        <b>{{ $m['day'] }} · {{ $m['unit'] }}</b><span>Đơn #{{ $m['id'] }}</span>
+                                    </button></li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
                 </div>
             @endforeach
         @endforeach

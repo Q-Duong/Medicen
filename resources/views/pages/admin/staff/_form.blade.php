@@ -34,6 +34,17 @@
             <label><input type="radio" name="staff_role" value="TX" @checked($val('staff_role', 'KTV') === 'TX') @disabled($hired && $val('staff_role') !== 'TX')><i><i class="fas fa-car"></i> Tài xế</i></label>
         </div>
     </div>
+    @unless ($hired)
+        <label class="sf-input sf-input--full">
+            <span>Tài khoản đăng nhập <em class="sf-hint">KTV: Lịch KTV hiện số ca, đơn chưa nhập số cas của đúng người này</em></span>
+            <select name="user_id">
+                <option value="">— Chưa gắn tài khoản —</option>
+                @foreach ($accounts ?? [] as $uid => $label)
+                    <option value="{{ $uid }}" @selected((string) old('user_id', $staff->user_id ?? '') === (string) $uid)>{{ $label }}</option>
+                @endforeach
+            </select>
+        </label>
+    @endunless
     <div class="sf-input sf-input--full">
         <span>Chứng chỉ hành nghề</span>
         <label class="sf-check">

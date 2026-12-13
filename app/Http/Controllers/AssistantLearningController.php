@@ -103,6 +103,10 @@ class AssistantLearningController extends Controller
                 'created_by' => optional($g->lesson)->created_by ?? Auth::id(),
                 'updated_by' => Auth::id(),
             ]);
+            // Tình huống lặp lại bài học cũ (trợ lý vẫn làm chưa đạt): bài học mới thay bài học cũ, tắt bài học cũ
+            if ($g->related_lesson_id) {
+                AssistantLesson::whereKey($g->related_lesson_id)->where(fn ($q) => $q->whereNull('gap_id')->orWhere('gap_id', '!=', $g->id))->update(['active' => false, 'updated_by' => Auth::id()]);
+            }
             // Đề xuất cần công cụ: bài học tạm đã dùng, vẫn để ở mục "Cần làm thêm công cụ"
             $g->update(['status' => $g->proposal === 'cong_cu' ? 'can_lam_cong_cu' : 'da_hoc', 'handled_by' => Auth::id(), 'handled_at' => now()]);
             $n++;

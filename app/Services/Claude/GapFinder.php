@@ -47,7 +47,9 @@ class GapFinder
         $found = 0;
         foreach ($items->groupBy('department') as $dept => $ofDept) {
             foreach ($ofDept->chunk(self::BATCH) as $chunk) {
-            foreach ($this->classify($chunk->values(), (string) $dept) as $g) {
+            [$problems, $uses] = $this->classify($chunk->values(), (string) $dept);
+            $failed = $this->countLessonUses($chunk, $uses, (string) $dept);
+            foreach ($problems as $g) {
                 $it = $chunk->firstWhere('id', (int) ($g['id'] ?? 0));
                 if (!$it || !isset(AssistantGap::KINDS[$g['loai'] ?? ''])) {
                     continue;
@@ -64,6 +66,7 @@ class GapFinder
                     'proposal' => in_array($g['de_xuat'] ?? '', ['bai_hoc', 'cong_cu', 'khong'], true) ? $g['de_xuat'] : null,
                     'proposed_situation' => trim(mb_substr((string) ($g['tinh_huong'] ?? ''), 0, 300)) ?: null,
                     'proposed_lesson' => trim(mb_substr((string) ($g['bai_hoc'] ?? ''), 0, 3000)) ?: null,
+                    'related_lesson_id' => $failed[$it['id']] ?? null,
                     'asked_at' => $it['asked_at'],
                 ]);
                 $found++;
@@ -93,6 +96,7 @@ class GapFinder
 
         return [
             'id' => $m->id,
+            'at' => $m->created_at,
             'department' => $c->department,
             'conversation_id' => $c->id,
             'user_id' => $c->user_id,
@@ -140,7 +144,7 @@ class GapFinder
     {
         $catalog = $this->toolCatalog($dept);
         $lessons = \App\Models\AssistantLesson::where('department', $dept)->where('active', true)->get()
-            ->map(fn ($l) => '- Khi ' . $l->situation . ': ' . $l->lesson)->implode("\n");
+            ->map(fn ($l) => '- [#' . $l->id . '] Khi ' . $l->situation . ': ' . $l->lesson)->implode("\n");
         $payload = $items->map(fn ($i) => ['id' => $i['id'], 'phong' => $i['department'], 'cau_hoi' => $i['question'],
             'cong_cu_da_goi' => $i['tools'], 'tra_loi' => $i['answer'], 'nguoi_dung_nhan_tiep' => $i['next']])->all();
         $prompt = <<<'TXT'
@@ -165,6 +169,11 @@ tinh_huong + bai_hoc (khi có bài học, để trống nếu không): Admin ch�
 - bai_hoc: 1–4 câu, cụ thể từng bước: gọi công cụ nào (đúng tên trong danh sách), tham số gì, trả lời ra sao, điều không được nói / làm. Chỉ dùng công cụ có trong danh sách; không bịa nút / trang không có.
 - Không trùng các bài học đã có (bên dưới); nếu bài học cũ chưa đủ thì viết bài học bổ sung rõ hơn.
 goi_y: 1–2 câu cho Admin (vì sao, cần làm gì thêm nếu có).
+
+ap_dung (theo dõi bài học có hiệu quả không): với MỌI lượt (kể cả lượt trả lời ổn) mà câu hỏi đúng tình huống của một bài học đã có
+(mã [#id] trong danh sách "Bài học đã có"), ghi {id: mã lượt, bai_hoc_id, dat}. dat = true khi trợ lý làm đúng như bài học và người dùng
+không phải hỏi lại; false khi trợ lý vẫn làm sai / bỏ qua bài học / người dùng phải hỏi lại. Lượt không thuộc bài học nào thì không ghi.
+Lượt có bài học chưa đạt thì cũng có trong van_de (bài học đề xuất mới nên bổ sung / thay bài học cũ cho rõ hơn).
 TXT;
         $guide = $this->guide($dept);
         $prompt .= "\n\nTrợ lý đang rà: {$dept}. Công cụ trợ lý này có:\n" . ($catalog ?: '(không rõ)')
@@ -178,7 +187,12 @@ TXT;
                 model: config('claude.gap_model', config('claude.model')),
                 outputConfig: ['effort' => 'low', 'format' => ['type' => 'json_schema', 'schema' => [
                     'type' => 'object',
-                    'properties' => ['van_de' => ['type' => 'array', 'items' => [
+                    'properties' => ['ap_dung' => ['type' => 'array', 'items' => [
+                        'type' => 'object',
+                        'properties' => ['id' => ['type' => 'integer'], 'bai_hoc_id' => ['type' => 'integer'], 'dat' => ['type' => 'boolean']],
+                        'required' => ['id', 'bai_hoc_id', 'dat'],
+                        'additionalProperties' => false,
+                    ]], 'van_de' => ['type' => 'array', 'items' => [
                         'type' => 'object',
                         'properties' => [
                             'id' => ['type' => 'integer'],
@@ -192,7 +206,7 @@ TXT;
                         'required' => ['id', 'loai', 'tom_tat', 'goi_y', 'de_xuat', 'tinh_huong', 'bai_hoc'],
                         'additionalProperties' => false,
                     ]]],
-                    'required' => ['van_de'],
+                    'required' => ['van_de', 'ap_dung'],
                     'additionalProperties' => false,
                 ]]],
                 thinking: ['type' => 'adaptive'],
@@ -209,6 +223,37 @@ TXT;
             }
         }
 
-        return (array) (json_decode($text, true)['van_de'] ?? []);
+        $json = (array) json_decode($text, true);
+
+        return [(array) ($json['van_de'] ?? []), (array) ($json['ap_dung'] ?? [])];
+    }
+
+    /**
+     * Cộng số lần đạt / chưa đạt vào bài học (chỉ lượt hỏi sau lần duyệt / sửa bài học gần nhất, đúng phòng, bài học đang bật).
+     * Trả [id lượt => id bài học] của các lượt chưa đạt để tình huống mới ghi "lặp lại bài học".
+     *
+     * @return array<int,int>
+     */
+    private function countLessonUses(Collection $chunk, array $uses, string $dept): array
+    {
+        $lessons = \App\Models\AssistantLesson::where('department', $dept)->where('active', true)->get()->keyBy('id');
+        $failed = [];
+        $seen = [];
+        foreach ($uses as $u) {
+            $it = $chunk->firstWhere('id', (int) ($u['id'] ?? 0));
+            $l = $lessons->get((int) ($u['bai_hoc_id'] ?? 0));
+            if (!$it || !$l || isset($seen[$it['id'] . ':' . $l->id]) || ($l->version_at && $it['at'] < $l->version_at)) {
+                continue;
+            }
+            $seen[$it['id'] . ':' . $l->id] = true;
+            $ok = !empty($u['dat']);
+            // Cộng thẳng vào DB, không qua saving() (không phải sửa nội dung)
+            \App\Models\AssistantLesson::whereKey($l->id)->incrementEach([$ok ? 'ok_count' : 'fail_count' => 1], ['last_used_at' => $it['at']]);
+            if (!$ok) {
+                $failed[$it['id']] = $l->id;
+            }
+        }
+
+        return $failed;
     }
 }

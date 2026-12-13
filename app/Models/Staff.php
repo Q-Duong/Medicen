@@ -21,11 +21,18 @@ class Staff extends Model
     'staff_role',
     'staff_certificate',
     'staff_certificate_note',
+    'user_id',
   ];
 
   protected $casts = [
     'staff_certificate' => 'boolean',
   ];
+
+  /** Tài khoản đăng nhập của nhân viên (KTV): Lịch KTV dùng để hiện số ca của đúng người */
+  public function user()
+  {
+    return $this->belongsTo(\App\Models\User::class, 'user_id');
+  }
 
   public function leaves()
   {

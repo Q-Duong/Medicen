@@ -24,7 +24,7 @@ class StaffController extends Controller
             $q = trim((string) $request->q);
             $query->where(fn ($w) => $w->where('staff_name', 'LIKE', "%{$q}%")->orWhere('staff_phone', 'LIKE', "%{$q}%"));
         }
-        $getAllStaff = $query->orderBy('id', 'DESC')->paginate(10)->withQueryString();
+        $getAllStaff = $query->with('user.profile')->orderBy('id', 'DESC')->paginate(10)->withQueryString();
         $counts = [
             'all' => Staff::count(),
             'KTV' => Staff::where('staff_role', 'KTV')->count(),
@@ -43,7 +43,37 @@ class StaffController extends Controller
 
     public function create()
     {
-        return view('pages.admin.staff.create');
+        $accounts = self::accountOptions();
+        return view('pages.admin.staff.create', compact('accounts'));
+    }
+
+    /**
+     * Tài khoản đăng nhập để gắn với nhân viên: [id => "Họ tên hồ sơ · tên đăng nhập"]. Tài khoản đã gắn người khác vẫn
+     * hiện (chọn lại thì chuyển sang người này), kèm ghi chú đang gắn với ai.
+     */
+    public static function accountOptions(?int $exceptStaffId = null): array
+    {
+        $linked = Staff::whereNotNull('user_id')->when($exceptStaffId, fn ($q) => $q->where('id', '!=', $exceptStaffId))
+            ->pluck('staff_name', 'user_id');
+        return \App\Models\User::with('profile')->orderBy('name')->get()->mapWithKeys(function ($u) use ($linked) {
+            $full = trim(($u->profile->profile_firstname ?? '') . ' ' . ($u->profile->profile_lastname ?? ''));
+            $label = ($full !== '' ? $full . ' · ' : '') . $u->name . ($u->department ? ' (' . $u->department . ')' : '');
+            if (isset($linked[$u->id])) {
+                $label .= ' — đang gắn với ' . $linked[$u->id];
+            }
+            return [$u->id => $label];
+        })->all();
+    }
+
+    /** Lưu tài khoản gắn với nhân viên; một tài khoản chỉ gắn một nhân viên (gắn người mới thì bỏ ở người cũ) */
+    private static function linkAccount(Staff $staff, Request $request): void
+    {
+        $uid = (int) $request->input('user_id');
+        $staff->user_id = $uid > 0 && \App\Models\User::whereKey($uid)->exists() ? $uid : null;
+        if ($staff->user_id) {
+            Staff::where('user_id', $staff->user_id)->when($staff->id, fn ($q) => $q->where('id', '!=', $staff->id))
+                ->update(['user_id' => null]);
+        }
     }
 
     public function store(StaffRequestForm $request)
@@ -57,6 +87,7 @@ class StaffController extends Controller
         $staff->staff_role = $data['staff_role'];
         $staff->staff_certificate = $request->boolean('staff_certificate');
         $staff->staff_certificate_note = $request->filled('staff_certificate_note') ? trim($data['staff_certificate_note']) : null;
+        self::linkAccount($staff, $request);
         $staff->save();
         return Redirect::route('staff.index')->with('success', 'Thêm nhân viên thành công');
     }
@@ -65,7 +96,8 @@ class StaffController extends Controller
     {
         $staff = Staff::findOrFail($id);
         $hired = in_array($staff->staff_name, self::hiredNames(), true);
-        return view('pages.admin.staff.edit', compact('staff', 'hired'));
+        $accounts = self::accountOptions($staff->id);
+        return view('pages.admin.staff.edit', compact('staff', 'hired', 'accounts'));
     }
     public function update(StaffRequestForm $request, $id)
     {
@@ -83,6 +115,10 @@ class StaffController extends Controller
         $staff->staff_role = $data['staff_role'];
         $staff->staff_certificate = $request->boolean('staff_certificate');
         $staff->staff_certificate_note = $request->filled('staff_certificate_note') ? trim($data['staff_certificate_note']) : null;
+        // Nhân sự thuê ngoài là tên dùng chung, không gắn tài khoản
+        if (!in_array($staff->staff_name, self::hiredNames(), true)) {
+            self::linkAccount($staff, $request);
+        }
         $staff->save();
         return Redirect::route('staff.index')->with('success', 'Cập nhật thông tin nhân viên thành công');
     }

@@ -997,3 +997,29 @@ $(document).on("click", ".submit-quantity-technologist", function (e, confirmed)
         },
     });
 });
+
+// Ngăn Tổng hợp: bấm đơn "đã qua ngày chụp, chưa nhập số cas" → đóng ngăn, mở đúng đơn trên lịch (đơn trong ngày nhiều đơn: mở danh sách rồi mở đơn)
+$(document).on("click", ".ks-missing-open", function () {
+    var id = String($(this).data("order"));
+    var has = function (el) {
+        try {
+            var d = JSON.parse(el.getAttribute("data-json") || "null");
+            return [].concat(d || []).some(function (o) { return String(o.order_id) === id; });
+        } catch (e) { return false; }
+    };
+    var li = $(".schedule-render li.single-event[data-json], .schedule li.single-event[data-json]").filter(function () { return has(this); }).first();
+    if (!li.length) {
+        if (window.schToast) window.schToast("Không thấy đơn #" + id + " trên lịch đang lọc. Chọn \"Tất cả\" ở ô KTV rồi bấm lại.");
+        else alert("Không thấy đơn #" + id + " trên lịch đang lọc. Chọn \"Tất cả\" ở ô KTV rồi bấm lại.");
+        return;
+    }
+    $(".sch-drawer").removeClass("is-open").attr("aria-hidden", "true");
+    var multi = li.find(".multi-event-wrapper");
+    if (multi.length && typeof openMultiModal === "function") {
+        openMultiModal(multi[0]);
+        var card = $("#calendarModal .single-card-event").filter(function () { return has(this); }).first();
+        card.find("a").first().trigger("click");
+    } else {
+        li.find("a").first().trigger("click");
+    }
+});

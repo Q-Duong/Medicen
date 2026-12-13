@@ -73,6 +73,11 @@
                                     <div>
                                         <b>{{ $staff->staff_name }}</b>
                                         @if ($isHired)<span class="sf-tag sf-tag--hired">Thuê ngoài</span>@endif
+                                        @if ($staff->user)
+                                            <div class="sf-note"><i class="fas fa-user-check"></i> Tài khoản: {{ $staff->user->name }}</div>
+                                        @elseif ($staff->staff_role === 'KTV' && !$isHired)
+                                            <div class="sf-note sf-muted"><i class="fas fa-user-slash"></i> Chưa gắn tài khoản</div>
+                                        @endif
                                     </div>
                                 </div>
                             </td>

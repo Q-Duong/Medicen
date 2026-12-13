@@ -20,6 +20,9 @@ return [
 
     'default' => env('LOG_CHANNEL', 'stack'),
 
+    // Email tổng hợp lỗi hệ thống mỗi sáng (logs:digest); trống = email các tài khoản Admin. Nhiều người: cách nhau dấu phẩy
+    'digest_to' => env('LOG_DIGEST_TO'),
+
     /*
     |--------------------------------------------------------------------------
     | Deprecations Log Channel

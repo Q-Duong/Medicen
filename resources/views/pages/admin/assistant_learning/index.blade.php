@@ -48,6 +48,9 @@
                             <span class="tx-tag">{{ $departments[$g->department] ?? $g->department }}</span>
                             <span class="tx-tag {{ $kindTag[$g->kind] ?? '' }}">{{ \App\Models\AssistantGap::KINDS[$g->kind] ?? $g->kind }}</span>
                             <span class="tx-tag {{ $stTag[$g->status] ?? '' }}">{{ \App\Models\AssistantGap::STATUSES[$g->status] ?? $g->status }}</span>
+                            @if ($g->related_lesson_id)
+                                <a class="tx-tag tx-tag--high" href="#lesson-{{ $g->related_lesson_id }}" title="Đã có bài học cho tình huống này nhưng trợ lý vẫn làm chưa đạt">Lặp lại bài học #{{ $g->related_lesson_id }}</a>
+                            @endif
                         </div>
                         @if ($g->summary)<h3 class="tx-item__title">{{ $g->summary }}</h3>@endif
                         <div class="al-qa">
@@ -57,7 +60,8 @@
                         @if ($g->proposed_lesson && $g->status === 'moi')
                             <div class="al-prop">
                                 <div class="al-prop__head"><i class="fas fa-magic"></i> AI đề xuất dạy trợ lý
-                                    @if ($g->proposal === 'cong_cu')<span class="tx-tag tx-tag--origin">bài học tạm · vẫn cần làm công cụ</span>@endif</div>
+                                    @if ($g->proposal === 'cong_cu')<span class="tx-tag tx-tag--origin">bài học tạm · vẫn cần làm công cụ</span>@endif
+                                    @if ($g->related_lesson_id && optional($lessons->firstWhere('id', $g->related_lesson_id))->active)<span class="tx-tag tx-tag--pending">Đồng ý = thay bài học #{{ $g->related_lesson_id }}</span>@endif</div>
                                 <div><b>Khi</b> {{ $g->proposed_situation }}:</div>
                                 <div class="al-lesson__text">{{ $g->proposed_lesson }}</div>
                                 <div class="al-form__btns" style="margin-top:8px">
@@ -107,12 +111,25 @@
                     <div class="rp-card__title"><i class="fas fa-book"></i> Bài học đang dùng ({{ $lessons->where('active', true)->count() }})</div>
                     <p class="bk-hint">Gửi kèm đầu mỗi cuộc trò chuyện mới của trợ lý phòng đó. Tắt = trợ lý không dùng nữa.</p>
                     @forelse ($lessons as $l)
-                        <div class="al-lesson {{ $l->active ? '' : 'is-off' }}">
-                            <div class="al-lesson__head"><span class="tx-tag">{{ $departments[$l->department] ?? $l->department }}</span>
+                        <div class="al-lesson {{ $l->active ? '' : 'is-off' }}" id="lesson-{{ $l->id }}">
+                            <div class="al-lesson__head"><span class="tx-tag">#{{ $l->id }} · {{ $departments[$l->department] ?? $l->department }}</span>
+                                @if ($l->active && $l->isIneffective())
+                                    <span class="tx-tag tx-tag--high" title="Từ lần duyệt / sửa gần nhất trợ lý vẫn làm chưa đạt: xem tình huống 'Lặp lại bài học #{{ $l->id }}', đồng ý bài học mới để thay">Chưa hiệu quả</span>
+                                @elseif ($l->ok_count + $l->fail_count > 0)
+                                    <span class="tx-tag tx-tag--ok">Hiệu quả</span>
+                                @endif
                                 <form method="post" action="{{ route('assistant_learning.lesson', $l) }}">@csrf<input type="hidden" name="active" value="{{ $l->active ? 0 : 1 }}">
                                     <button class="fn-link">{{ $l->active ? 'Tắt' : 'Bật lại' }}</button></form></div>
                             <div><b>Khi</b> {{ $l->situation }}</div>
                             <div class="al-lesson__text">{{ $l->lesson }}</div>
+                            <div class="bk-hint al-lesson__stat">
+                                @if ($l->ok_count + $l->fail_count > 0)
+                                    Từ {{ optional($l->version_at)->format('d/m') }}: <b>{{ $l->ok_count }}</b> lần đạt · <b>{{ $l->fail_count }}</b> lần chưa đạt
+                                    @if ($l->last_used_at) · gần nhất {{ $l->last_used_at->format('d/m H:i') }}@endif
+                                @else
+                                    Chưa gặp lại tình huống này từ {{ optional($l->version_at)->format('d/m') ?: 'khi duyệt' }}
+                                @endif
+                            </div>
                         </div>
                     @empty
                         <p class="bk-hint">Chưa có bài học nào.</p>
