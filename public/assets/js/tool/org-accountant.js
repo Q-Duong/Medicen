@@ -3087,6 +3087,12 @@ function successMsg(msg) {
             location.href = location.pathname;
             return;
         }
+        // Bấm nhãn cảnh báo trên trang: mở như từ chuông (cất bộ lọc cột / năm / loại đang dùng, chỉ hiện đơn có số ca
+        // thay đổi, nhãn "Bỏ lọc, về bộ lọc cũ") thay vì chồng thêm lên bộ lọc cũ làm nút "Bỏ lọc" vẫn nằm đó
+        if (!window.accQtyChangedOnly && !window.accTodo) {
+            location.href = location.pathname + "?qty_changed=1";
+            return;
+        }
         window.accQtyChangedOnly = !window.accQtyChangedOnly;
         render();
         $(".tbody-content").empty();
@@ -3514,18 +3520,20 @@ $(document).on("input change", "input.accountant_number, input.accountant_date",
 
 /**
  * Nút "Bỏ lọc" cạnh Xuất Excel: xóa mọi lọc cột kiểu Excel, lọc "Số ca thay đổi" và Đơn phụ thu (giữ Năm / Loại),
- * khỏi phải đổi Năm hay X-quang / Siêu âm mới xóa được. Chỉ hiện khi đang có lọc. Trang mở từ liên kết lọc sẵn (?todo=…)
+ * khỏi phải đổi Năm hay X-quang / Siêu âm mới xóa được. Chỉ hiện khi đang có lọc. Trang mở từ liên kết lọc sẵn (?todo=…, ?qty_changed=1)
  * thì nút chỉ xóa lọc thêm, vẫn giữ nhóm lọc sẵn (muốn về bộ lọc cũ: nhãn "Đang lọc… · Bỏ lọc, về bộ lọc cũ").
  */
 (function () {
     const btn = $('<button type="button" class="acc-btn acc-clearfilter" hidden title="Xóa các lọc theo cột, giữ Năm / Loại"><i class="fa-solid fa-filter-circle-xmark"></i> Bỏ lọc</button>');
+    const qtyPreset = () => !!(window.accQtyChangedOnly && window.accPresetFilter && !window.accTodo);
     function active() {
         let n = 0;
         try {
             const obj = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
             Object.keys(obj).forEach((k) => { if (Array.isArray(obj[k]) && obj[k].length) n++; });
         } catch (e) {}
-        if (window.accQtyChangedOnly) n++;
+        // Lọc sẵn "Số ca thay đổi" (mở từ chuông / nhãn cảnh báo) đã có nhãn riêng "Bỏ lọc, về bộ lọc cũ": không đếm ở đây
+        if (window.accQtyChangedOnly && !qtyPreset()) n++;
         const sur = $("#surcharge-select");
         if (sur.length && sur.val() && sur.val() !== "all") n++;
         return n;
@@ -3549,7 +3557,8 @@ $(document).on("input change", "input.accountant_number, input.accountant_date",
             return;
         }
         $("#surcharge-select").val("all");
-        window.accQtyChangedOnly = false;
+        // Đang lọc sẵn "Số ca thay đổi": nút này chỉ xóa lọc thêm, vẫn giữ nhóm lọc sẵn (giống lọc sẵn ?todo=…)
+        if (!qtyPreset()) window.accQtyChangedOnly = false;
         if (window.accSetQtyCount && window.accQtyCountNow) window.accSetQtyCount(window.accQtyCountNow());
         resetAllColumnFilters();
         saveFilterState();
