@@ -16,6 +16,9 @@ return [
 
     'model' => env('CLAUDE_MODEL', 'claude-opus-5-5'),
 
+    // Model rẻ hơn cho việc quét chat tìm chỗ trợ lý chưa làm được (Trợ lý học việc, 18:30 mỗi ngày)
+    'gap_model' => env('CLAUDE_GAP_MODEL', 'claude-sonnet-5-5'),
+
     // File lưu ID các tài nguyên đã tạo trên Claude
     'registry_path' => storage_path('app/claude/agents.json'),
 

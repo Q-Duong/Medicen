@@ -175,7 +175,7 @@ TXT;
             $message = $this->client->messages->create(
                 maxTokens: 12000,
                 messages: [['role' => 'user', 'content' => $prompt . "\n\n" . json_encode($payload, JSON_UNESCAPED_UNICODE)]],
-                model: config('claude.model'),
+                model: config('claude.gap_model', config('claude.model')),
                 outputConfig: ['effort' => 'low', 'format' => ['type' => 'json_schema', 'schema' => [
                     'type' => 'object',
                     'properties' => ['van_de' => ['type' => 'array', 'items' => [
