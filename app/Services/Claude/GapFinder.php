@@ -111,7 +111,10 @@ class GapFinder
         return mb_strlen($s) > $n ? mb_substr($s, 0, (int) ($n * 0.7)) . "\n…\n" . mb_substr($s, -(int) ($n * 0.3)) : $s;
     }
 
-    /** Danh sách công cụ của trợ lý phòng (tên + câu đầu mô tả) để AI viết bài học gọi đúng công cụ có thật. */
+    /**
+     * Công cụ của trợ lý phòng (tên + mô tả, cắt ~900 ký tự) để AI viết bài học gọi đúng công cụ có thật và đúng công dụng
+     * (nhiều công cụ có công dụng phụ ghi ở câu sau, vd doi_chieu_bang_ke cũng là cách lọc trang Công nợ theo số HĐ).
+     */
     private function toolCatalog(string $dept): string
     {
         $class = config("claude.departments.$dept.tools");
@@ -119,14 +122,18 @@ class GapFinder
             return '';
         }
         try {
-            return collect(app($class)->definitions())->map(function ($d) {
-                $first = preg_split('/(?<=[.!?])\s/u', (string) $d['description'], 2)[0];
-
-                return '- ' . $d['name'] . ': ' . mb_substr($first, 0, 220);
-            })->implode("\n");
+            return collect(app($class)->definitions())->map(fn ($d) => '- ' . $d['name'] . ': ' . mb_substr(preg_replace('/\s+/u', ' ', (string) $d['description']), 0, 900))->implode("\n");
         } catch (\Throwable $e) {
             return '';
         }
+    }
+
+    /** Hướng dẫn hiện tại của trợ lý phòng (system prompt) để bài học không trùng / trái với điều đã dạy. */
+    private function guide(string $dept): string
+    {
+        $path = config("claude.departments.$dept.system_prompt");
+
+        return $path && is_file($path) ? mb_substr((string) file_get_contents($path), 0, 40000) : '';
     }
 
     private function classify(Collection $items, string $dept): array
@@ -152,14 +159,17 @@ de_xuat:
 - bai_hoc: dạy được NGAY bằng một bài học vì công cụ hiện có (danh sách bên dưới) đã làm được việc đó, trợ lý chỉ chưa biết dùng / dùng sai / trả lời chưa đúng cách.
 - cong_cu: cần lập trình thêm công cụ / chức năng web (công cụ hiện có không làm được); goi_y ghi rõ công cụ cần làm (đầu vào, trả về gì).
   Nếu vẫn có cách tạm tốt hơn (vd nói rõ giới hạn + chỉ đúng trang / nút có thật trên web, gợi ý cách làm khác bằng công cụ có sẵn) thì vẫn viết bài học tạm.
-- khong: lỗi nhất thời (quá giờ, mạng), không cần dạy gì.
+- khong: lỗi nhất thời (quá giờ, mạng), hoặc hướng dẫn hiện tại đã dạy đúng việc này rồi — không cần dạy thêm.
 tinh_huong + bai_hoc (khi có bài học, để trống nếu không): Admin chỉ bấm Đồng ý là trợ lý dùng ngay, nên viết sẵn dùng được, KHÔNG chung chung:
 - tinh_huong: "người dùng hỏi / nhờ …" — mô tả LOẠI yêu cầu (tổng quát hóa từ câu hỏi, không chép tên người / số cụ thể), ≤ 200 ký tự.
 - bai_hoc: 1–4 câu, cụ thể từng bước: gọi công cụ nào (đúng tên trong danh sách), tham số gì, trả lời ra sao, điều không được nói / làm. Chỉ dùng công cụ có trong danh sách; không bịa nút / trang không có.
 - Không trùng các bài học đã có (bên dưới); nếu bài học cũ chưa đủ thì viết bài học bổ sung rõ hơn.
 goi_y: 1–2 câu cho Admin (vì sao, cần làm gì thêm nếu có).
 TXT;
+        $guide = $this->guide($dept);
         $prompt .= "\n\nTrợ lý đang rà: {$dept}. Công cụ trợ lý này có:\n" . ($catalog ?: '(không rõ)')
+            . ($guide ? "\n\nHướng dẫn hiện tại của trợ lý (đã dạy; bài học phải khớp với hướng dẫn này, không trùng, không trái. "
+                . "Nếu hướng dẫn đã dạy đúng việc đó thì de_xuat = khong, goi_y ghi 'hướng dẫn đã có'):\n<huong_dan>\n{$guide}\n</huong_dan>" : '')
             . "\n\nBài học đã có:\n" . ($lessons ?: '(chưa có)');
         try {
             $message = $this->client->messages->create(
