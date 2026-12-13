@@ -1038,6 +1038,7 @@
             <div class="cover-layer"></div>
         </div>
     </div>
+    <div class="ktv-stats">{!! $ktvStats !!}</div>
 </div>
 @endsection
 @push('js')

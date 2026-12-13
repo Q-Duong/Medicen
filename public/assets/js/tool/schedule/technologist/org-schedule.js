@@ -848,6 +848,7 @@ $(".select-month").on("change", function () {
             $(".schedule").html(data.html);
             renewDataDriverSelect(data.driverData);
             renewDataTechnicianSelect(data.technicianData);
+            $(".ktv-stats").html(data.stats || "");
             $(".loader-over").fadeOut();
         },
         error: function (textStatus) {
@@ -885,6 +886,7 @@ $(".select-technicians").on("change", function () {
         success: function (data) {
             schedule(data.day);
             $(".schedule").html(data.html);
+            $(".ktv-stats").html(data.stats || "");
             $(".loader-over").fadeOut();
         },
         error: function (textStatus) {
