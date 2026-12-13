@@ -80,7 +80,7 @@ class LogsDigest extends Command
 
         $to = array_filter(array_map('trim', explode(',', (string) config('logging.digest_to'))));
         if (!$to) {
-            $to = User::whereIn('role', [0, 1])->get()
+            $to = User::active()->whereIn('role', [0, 1])->get()
                 ->filter(fn ($u) => AssistantAccess::isFullAdmin($u) && filter_var($u->email, FILTER_VALIDATE_EMAIL))->pluck('email')->unique()->values()->all();
         }
         if (!$to) {

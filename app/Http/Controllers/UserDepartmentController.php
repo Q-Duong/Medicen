@@ -17,7 +17,7 @@ class UserDepartmentController extends Controller
 {
     public function index()
     {
-        $users = User::orderBy('role')->orderBy('name')->orderBy('id')->get(['id', 'name', 'email', 'role', 'department']);
+        $users = User::active()->orderBy('role')->orderBy('name')->orderBy('id')->get(['id', 'name', 'email', 'role', 'department']);
 
         return view('pages.admin.user_departments.index', [
             'users' => $users,

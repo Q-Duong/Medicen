@@ -34,6 +34,8 @@ class Kernel extends HttpKernel
             \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
             \Illuminate\Session\Middleware\StartSession::class,
             \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+            // Tài khoản đã khóa (người đã nghỉ) đang đăng nhập sẵn / còn cookie ghi nhớ: đăng xuất ngay
+            \App\Http\Middleware\LogoutLockedUser::class,
             // Nhật ký hoạt động: mọi thao tác thay đổi dữ liệu, thao tác lỗi (kể cả hết phiên 419), tải file, lượt mở trang (config/activity.php)
             \App\Http\Middleware\RecordActivity::class,
             \App\Http\Middleware\VerifyCsrfToken::class,

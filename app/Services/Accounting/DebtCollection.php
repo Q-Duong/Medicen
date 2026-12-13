@@ -89,7 +89,7 @@ class DebtCollection
     /** Người có thể phụ trách thu nợ: Admin, phòng Kế toán, phòng Sales (tên hiển thị theo hồ sơ) */
     public function people(): Collection
     {
-        return User::with('profile:id,profile_firstname,profile_lastname')
+        return User::with('profile:id,profile_firstname,profile_lastname')->active()
             ->where(fn ($q) => $q->whereIn('department', ['ke_toan', 'sales'])->orWhereIn('role', [0, 1, 3]))
             ->where('name', '!=', 'SubAdmin')
             ->get(['id', 'name', 'email', 'department', 'role', 'profile_id'])

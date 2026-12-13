@@ -53,6 +53,10 @@ class LoginController extends Controller
                 'email' => $data['account_username'],
                 'password' => $data['account_password']
             ],true)){
+            if (Auth::user()->isLocked()) {
+                Auth::logout();
+                return Redirect::route('login')->with('error', 'Tài khoản này đã bị khóa. Liên hệ Admin nếu cần mở lại.');
+            }
             // Bị chuyển tới đăng nhập từ trang cần đăng nhập (vd trang Cho phép kết nối Claude /oauth/authorize): quay lại đúng trang đó
             return redirect()->intended(route('admin.home'));
         }else{

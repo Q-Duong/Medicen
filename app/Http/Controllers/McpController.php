@@ -28,6 +28,10 @@ class McpController extends Controller
     public function handle(Request $request): Response|JsonResponse
     {
         $user = $this->authenticate($request);
+        // Tài khoản đã khóa: token Claude cũ cũng không dùng được nữa
+        if ($user && $user->isLocked()) {
+            $user = null;
+        }
         if (!$user) {
             return response()->json(['jsonrpc' => '2.0', 'id' => null, 'error' => ['code' => -32001, 'message' => 'Chưa đăng nhập hoặc token hết hạn']], 401)
                 ->header('WWW-Authenticate', 'Bearer resource_metadata="' . url('/.well-known/oauth-protected-resource') . '"');

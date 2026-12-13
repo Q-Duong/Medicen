@@ -20,15 +20,17 @@
             <a href="{{ route('accounts.create') }}" class="sf-btn sf-btn--primary"><i class="fas fa-plus"></i> Thêm tài khoản</a>
         </div>
 
-        <nav class="sf-strip sf-strip--4" aria-label="Lọc theo loại tài khoản">
-            <a href="{{ $tab(null) }}" class="sf-strip__seg {{ $role === null || $role === '' ? 'is-active' : '' }}"><b>{{ $counts['all'] }}</b><span>Tất cả</span></a>
+        <nav class="sf-strip sf-strip--5" aria-label="Lọc theo loại tài khoản">
+            <a href="{{ $tab(null) }}" class="sf-strip__seg {{ !$locked && ($role === null || $role === '') ? 'is-active' : '' }}"><b>{{ $counts['all'] }}</b><span>Tất cả</span></a>
             @foreach ($roles as $r => $label)
-                <a href="{{ $tab((string) $r) }}" class="sf-strip__seg sf-strip__seg--{{ $roleClass[$r] ?? 'staff' }} {{ $role === (string) $r ? 'is-active' : '' }}"><b>{{ $counts[$r] ?? 0 }}</b><span>{{ $label }}</span></a>
+                <a href="{{ $tab((string) $r) }}" class="sf-strip__seg sf-strip__seg--{{ $roleClass[$r] ?? 'staff' }} {{ !$locked && $role === (string) $r ? 'is-active' : '' }}"><b>{{ $counts[$r] ?? 0 }}</b><span>{{ $label }}</span></a>
             @endforeach
+            <a href="{{ route('accounts.index', ['tt' => 'nghi']) }}" class="sf-strip__seg sf-strip__seg--locked {{ $locked ? 'is-active' : '' }}"><b>{{ $counts['locked'] ?? 0 }}</b><span>Đã nghỉ (đã khóa)</span></a>
         </nav>
 
         <form method="GET" action="{{ route('accounts.index') }}" class="sf-filters">
             @if ($role !== null && $role !== '')<input type="hidden" name="role" value="{{ $role }}">@endif
+            @if ($locked)<input type="hidden" name="tt" value="nghi">@endif
             <label class="sf-field sf-field--grow">
                 <span>Tìm kiếm</span>
                 <input type="search" name="q" value="{{ request('q') }}" placeholder="Tên tài khoản, email, họ tên hoặc SĐT..." autocomplete="off">
@@ -63,7 +65,8 @@
                             <td data-label="Tài khoản">
                                 <div class="sf-person">
                                     <span class="sf-avatar sf-avatar--{{ $roleClass[$a->role] ?? 'staff' }}">{{ mb_strtoupper(mb_substr($a->name, 0, 1)) }}</span>
-                                    <div><b>{{ $a->name }}</b>@if ($isMe)<span class="sf-tag sf-tag--hired">Bạn</span>@endif</div>
+                                    <div><b>{{ $a->name }}</b>@if ($isMe)<span class="sf-tag sf-tag--hired">Bạn</span>@endif
+                                        @if ($a->locked_at)<div class="sf-note"><i class="fas fa-lock"></i> Khóa từ {{ \Carbon\Carbon::parse($a->locked_at)->format('d/m/Y') }}</div>@endif</div>
                                 </div>
                             </td>
                             <td data-label="Email đăng nhập">{{ $a->email }}</td>
@@ -84,11 +87,28 @@
                             </td>
                             <td data-label="Thao tác" class="sf-actions">
                                 <a href="{{ route('accounts.edit', $a->id) }}" class="sf-icon-btn" title="Sửa tài khoản, đổi mật khẩu"><i class="fas fa-pen"></i></a>
+                                @if ($a->locked_at)
+                                    <form action="{{ route('accounts.unlock', $a->id) }}" method="POST"
+                                        data-confirm="Mở lại tài khoản {{ $a->name }} ({{ $a->email }})? Người này đăng nhập lại được bằng mật khẩu cũ."
+                                        data-confirm-title="Mở lại tài khoản" data-confirm-ok="Mở lại">
+                                        @method('PATCH')
+                                        @csrf
+                                        <button type="submit" class="sf-icon-btn" title="Mở lại tài khoản (đăng nhập lại được)"><i class="fas fa-lock-open"></i></button>
+                                    </form>
+                                @elseif (!$isMe)
+                                    <form action="{{ route('accounts.lock', $a->id) }}" method="POST"
+                                        data-confirm="Khóa tài khoản {{ $a->name }} ({{ $a->email }})? Người này không đăng nhập được nữa (đang đăng nhập thì bị đăng xuất). KPI, việc, nhật ký cũ vẫn giữ; mở lại được ở tab Đã nghỉ."
+                                        data-confirm-title="Khóa tài khoản người đã nghỉ" data-confirm-ok="Khóa">
+                                        @method('PATCH')
+                                        @csrf
+                                        <button type="submit" class="sf-icon-btn" title="Khóa tài khoản (người đã nghỉ): chặn đăng nhập, giữ dữ liệu cũ"><i class="fas fa-lock"></i></button>
+                                    </form>
+                                @endif
                                 @if ($isMe)
-                                    <span class="sf-icon-btn is-disabled" title="Không xóa được chính tài khoản đang đăng nhập"><i class="fas fa-lock"></i></span>
+                                    <span class="sf-icon-btn is-disabled" title="Không xóa / khóa được chính tài khoản đang đăng nhập"><i class="fas fa-user-shield"></i></span>
                                 @else
                                     <form action="{{ route('accounts.destroy', $a->id) }}" method="POST"
-                                        data-confirm="Xóa tài khoản {{ $a->name }} ({{ $a->email }})? Người dùng này sẽ không đăng nhập được nữa. Không hoàn tác được."
+                                        data-confirm="Xóa hẳn tài khoản {{ $a->name }} ({{ $a->email }})? Không hoàn tác được. Tài khoản còn KPI / việc cũ thì không xóa được, dùng nút Khóa."
                                         data-confirm-title="Xóa tài khoản" data-confirm-ok="Xóa" data-confirm-danger>
                                         @method('DELETE')
                                         @csrf
@@ -98,7 +118,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="7" class="sf-empty">Không có tài khoản nào khớp bộ lọc.</td></tr>
+                        <tr><td colspan="7" class="sf-empty">{{ $locked ? 'Chưa khóa tài khoản nào.' : 'Không có tài khoản nào khớp bộ lọc.' }}</td></tr>
                     @endforelse
                 </tbody>
             </table>

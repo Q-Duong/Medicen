@@ -123,7 +123,7 @@ class ActivityAlerts
     /** Việc đáng chú ý trong một ngày, theo người (từ ActivityTimeline, loại "bat_thuong") */
     public function daily(Carbon $day): array
     {
-        $viewer = User::where('role', 0)->orderBy('id')->first();
+        $viewer = User::active()->where('role', 0)->orderBy('id')->first();
         $timeline = app(ActivityTimeline::class);
         $r = $timeline->build($viewer, $day->copy()->startOfDay(), $day->copy()->endOfDay(), ['loai' => 'bat_thuong'], 300);
         $people = collect($r['nguoi'])->filter(fn ($p) => !empty($p['dong_thoi_gian']))->map(fn ($p) => [

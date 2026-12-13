@@ -36,8 +36,11 @@ class AccountController extends Controller
 
     public function index(Request $request)
     {
+        // Tab "Đã nghỉ" (?tt=nghi): tài khoản đã khóa; các tab khác chỉ hiện tài khoản đang dùng
+        $locked = $request->query('tt') === 'nghi';
         $query = User::query()->leftJoin('profiles', 'profiles.id', '=', 'users.profile_id')
-            ->select('users.*', 'profiles.profile_firstname', 'profiles.profile_lastname', 'profiles.profile_phone');
+            ->select('users.*', 'profiles.profile_firstname', 'profiles.profile_lastname', 'profiles.profile_phone')
+            ->when($locked, fn ($q) => $q->whereNotNull('users.locked_at'), fn ($q) => $q->whereNull('users.locked_at'));
         if ($request->filled('role') && array_key_exists((int) $request->role, self::ROLES + [1 => 'Quản lý'])) {
             $query->where('users.role', (int) $request->role);
         }
@@ -48,14 +51,43 @@ class AccountController extends Controller
                 ->orWhereRaw("CONCAT(COALESCE(profiles.profile_firstname,''),' ',COALESCE(profiles.profile_lastname,'')) LIKE ?", ["%{$q}%"]));
         }
         $accounts = $query->orderBy('users.role')->orderBy('users.name')->orderBy('users.id')->paginate(15)->withQueryString();
-        $counts = ['all' => User::count()] + collect(self::ROLES)->mapWithKeys(fn ($l, $r) => [$r => User::where('role', $r)->count()])->all();
+        $counts = ['all' => User::active()->count()] + collect(self::ROLES)->mapWithKeys(fn ($l, $r) => [$r => User::active()->where('role', $r)->count()])->all()
+            + ['locked' => User::whereNotNull('locked_at')->count()];
 
         return view('pages.admin.accounts.index', [
             'accounts' => $accounts,
             'counts' => $counts,
             'roles' => self::ROLES,
             'departments' => config('departments', []),
+            'locked' => $locked,
         ]);
+    }
+
+    /** Khóa tài khoản người đã nghỉ: không đăng nhập được nữa (đang đăng nhập thì bị đăng xuất), giữ KPI / việc / nhật ký cũ */
+    public function lock(User $user)
+    {
+        if (Auth::id() === $user->id) {
+            return Redirect::route('accounts.index')->with('error', 'Không khóa được chính tài khoản đang đăng nhập.');
+        }
+        if ((int) $user->role === 0 && User::active()->where('role', 0)->where('id', '!=', $user->id)->doesntExist()) {
+            return Redirect::route('accounts.index')->with('error', 'Phải còn ít nhất một tài khoản Admin đang dùng.');
+        }
+        if (!$user->isLocked()) {
+            $user->forceFill(['locked_at' => now(), 'locked_by' => Auth::id(), 'remember_token' => null])->save();
+            Log::info('Khóa tài khoản', ['account' => "{$user->name} ({$user->email})", 'by' => Auth::id()]);
+        }
+
+        return Redirect::route('accounts.index')->with('success', "Đã khóa tài khoản {$user->name} ({$user->email}): không đăng nhập được nữa, dữ liệu cũ vẫn giữ. Xem lại ở tab Đã nghỉ.");
+    }
+
+    public function unlock(User $user)
+    {
+        if ($user->isLocked()) {
+            $user->forceFill(['locked_at' => null, 'locked_by' => null])->save();
+            Log::info('Mở lại tài khoản', ['account' => "{$user->name} ({$user->email})", 'by' => Auth::id()]);
+        }
+
+        return Redirect::route('accounts.index', ['tt' => 'nghi'])->with('success', "Đã mở lại tài khoản {$user->name} ({$user->email}), đăng nhập lại được.");
     }
 
     public function create()
@@ -131,7 +163,13 @@ class AccountController extends Controller
         // KPI (performance_analysis) ràng buộc RESTRICT với users: xóa sẽ lỗi DB, và cũng không nên mất số liệu KPI
         $kpiRows = DB::table('performance_analysis')->where('user_id', $user->id)->count();
         if ($kpiRows > 0) {
-            return Redirect::route('accounts.index')->with('error', "Tài khoản {$user->name} ({$user->email}) có {$kpiRows} dòng KPI nên không xóa được, để giữ số liệu KPI. Muốn chặn người này đăng nhập thì đổi mật khẩu tài khoản.");
+            return Redirect::route('accounts.index')->with('error', "Tài khoản {$user->name} ({$user->email}) có {$kpiRows} dòng KPI nên không xóa được, để giữ số liệu KPI. Người đã nghỉ thì bấm nút Khóa (ổ khóa) để chặn đăng nhập, dữ liệu cũ vẫn giữ.");
+        }
+
+        // Việc (tasks) cũng ràng buộc với users: xóa sẽ lỗi DB
+        $taskRows = DB::table('tasks')->where('user_id', $user->id)->count();
+        if ($taskRows > 0) {
+            return Redirect::route('accounts.index')->with('error', "Tài khoản {$user->name} ({$user->email}) có {$taskRows} việc đã giao nên không xóa được. Người đã nghỉ thì bấm nút Khóa (ổ khóa) để chặn đăng nhập, dữ liệu cũ vẫn giữ.");
         }
 
         $label = "{$user->name} ({$user->email})";

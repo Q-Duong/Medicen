@@ -311,6 +311,9 @@ Route::prefix('admin')->middleware(['auth'])->group(function () {
             Route::get('{user}/edit', [\App\Http\Controllers\AccountController::class, 'edit'])->name('edit')->whereNumber('user');
             Route::patch('{user}', [\App\Http\Controllers\AccountController::class, 'update'])->name('update')->whereNumber('user');
             Route::delete('{user}', [\App\Http\Controllers\AccountController::class, 'destroy'])->name('destroy')->whereNumber('user');
+            // Khóa / mở lại tài khoản người đã nghỉ (thay cho xóa khi còn dữ liệu cũ)
+            Route::patch('{user}/lock', [\App\Http\Controllers\AccountController::class, 'lock'])->name('lock')->whereNumber('user');
+            Route::patch('{user}/unlock', [\App\Http\Controllers\AccountController::class, 'unlock'])->name('unlock')->whereNumber('user');
         });
         Route::prefix('staff')->group(function () {
             Route::get('/', [StaffController::class, 'index'])->name('staff.index');

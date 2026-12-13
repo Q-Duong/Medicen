@@ -32,6 +32,10 @@ class ScheduleController extends Controller
 			'email' => $data['email'],
 			'password' => $data['password'],
 		], true)) {
+			if (Auth::user()->isLocked()) {
+				Auth::logout();
+				return Redirect::route('schedules.login')->with('error', 'Tài khoản này đã bị khóa. Liên hệ Admin nếu cần mở lại.');
+			}
 			switch (Auth::user()->name) {
 				case ('Admin'):
 					$route = 'schedules.results.index';

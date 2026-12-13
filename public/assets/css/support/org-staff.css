@@ -795,3 +795,20 @@ a.sf-tag--code:hover {
     line-height: 1.45;
     color: #4a4845;
 }
+
+/* Danh sách nhân viên: dòng tiêu đề nhóm Kỹ thuật viên / Tài xế */
+.sf-table tr.sf-group td { padding: 14px 14px 8px; border-bottom: 1px solid var(--sf-line); background: #fff; }
+.sf-table tbody tr.sf-group:hover td { background: #fff; }
+.sf-table tbody tr.sf-group:not(:first-child) td { border-top: 2px solid var(--sf-line); }
+.sf-table tr.sf-group .sf-tag { font-size: 13px; padding: 3px 12px; }
+.sf-table tr.sf-group .sf-muted { margin-left: 6px; }
+@media (max-width: 768px) {
+    .sf-table tr.sf-group { padding: 4px 0; border: 0; background: none; }
+    .sf-table tr.sf-group td { padding: 8px 0 0; border: 0 !important; }
+    .sf-table tr.sf-group td:before { display: none; }
+}
+
+/* Tài khoản: 5 ô lọc (thêm Đã nghỉ), ô / dòng tài khoản đã khóa */
+.sf-strip--5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.sf-strip__seg--locked { --seg: #a3a19b; --seg-bg: #f3f2ef; }
+@media (max-width: 768px) { .sf-strip--5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

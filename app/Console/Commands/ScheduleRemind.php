@@ -35,7 +35,7 @@ class ScheduleRemind extends Command
             ->whereBetween('hold_start', [$today->toDateString(), $today->copy()->addDays((int) config('schedule.remind_hold_days', 7))->toDateString()])
             ->orderBy('hold_start')->get();
 
-        $recipients = User::whereIn('department', config('schedule.user_departments', []))->whereNotNull('email')->pluck('email')
+        $recipients = User::active()->whereIn('department', config('schedule.user_departments', []))->whereNotNull('email')->pluck('email')
             ->merge(config('schedule.remind_to', []))
             ->map(fn ($e) => strtolower(trim($e)))->filter(fn ($e) => filter_var($e, FILTER_VALIDATE_EMAIL))->unique()->values();
 

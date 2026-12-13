@@ -41,7 +41,20 @@ class User extends Authenticatable
     protected $casts = [
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
+        'locked_at' => 'datetime',
     ];
+
+    /** Tài khoản đã khóa (người đã nghỉ): không đăng nhập được, dữ liệu cũ giữ nguyên */
+    public function isLocked(): bool
+    {
+        return $this->locked_at !== null;
+    }
+
+    /** Chỉ tài khoản đang dùng (bỏ tài khoản đã khóa) — dùng cho ô chọn, danh sách người nhận email */
+    public function scopeActive($query)
+    {
+        return $query->whereNull($query->getModel()->getTable() . '.locked_at');
+    }
 
     public function profile(){
         return $this->belongsTo(Profile::class);

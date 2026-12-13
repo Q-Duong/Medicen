@@ -43,7 +43,7 @@ class AssistantGaps extends Command
 
             return self::SUCCESS;
         }
-        $to = config('claude.gaps_mail_to') ?: User::whereIn('role', [0, 1])->get()
+        $to = config('claude.gaps_mail_to') ?: User::active()->whereIn('role', [0, 1])->get()
             ->filter(fn ($u) => AssistantAccess::isFullAdmin($u) && filter_var($u->email, FILTER_VALIDATE_EMAIL))->pluck('email')->unique()->values()->all();
         if (!$to) {
             $this->warn('Chưa có người nhận (ASSISTANT_GAPS_TO trống, không có email Admin).');

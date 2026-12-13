@@ -65,6 +65,12 @@
                 <tbody>
                     @forelse ($getAllStaff as $staff)
                         @php($isHired = in_array($staff->staff_name, $hired, true))
+                        @if (!$role && ($loop->first || $getAllStaff[$loop->index - 1]->staff_role !== $staff->staff_role))
+                            <tr class="sf-group"><td colspan="8">
+                                <span class="sf-tag sf-tag--{{ $staff->staff_role === 'TX' ? 'tx' : 'ktv' }}">{{ $staff->staff_role === 'TX' ? 'Tài xế' : 'Kỹ thuật viên' }}</span>
+                                @unless (request('q') || request()->has('cchn'))<span class="sf-muted">{{ $counts[$staff->staff_role === 'TX' ? 'TX' : 'KTV'] }} người</span>@endunless
+                            </td></tr>
+                        @endif
                         <tr>
                             <td data-label="Mã" class="sf-muted">#{{ $staff->id }}</td>
                             <td data-label="Họ tên">

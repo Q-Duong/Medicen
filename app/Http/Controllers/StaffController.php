@@ -13,7 +13,10 @@ class StaffController extends Controller
     public function index(Request $request)
     {
         // Lọc theo vai trò (?role=KTV|TX), có / chưa có CCHN (?cchn=1|0), tìm theo tên / SĐT (?q=)
-        $query = Staff::query();
+        // "KTV Thuê" / "TX Thuê": tên dùng chung cho Xếp lịch, không phải người thật → ẩn khỏi danh sách (Xếp lịch vẫn chọn được)
+        $hired = self::hiredNames();
+        $visible = fn () => Staff::query()->whereNotIn('staff_name', $hired);
+        $query = $visible();
         if (in_array($request->role, ['KTV', 'TX'], true)) {
             $query->where('staff_role', $request->role);
         }
@@ -24,13 +27,14 @@ class StaffController extends Controller
             $q = trim((string) $request->q);
             $query->where(fn ($w) => $w->where('staff_name', 'LIKE', "%{$q}%")->orWhere('staff_phone', 'LIKE', "%{$q}%"));
         }
-        $getAllStaff = $query->with('user.profile')->orderBy('id', 'DESC')->paginate(10)->withQueryString();
+        $getAllStaff = $query->with('user.profile')
+            // Kỹ thuật viên trước, tài xế sau; trong nhóm theo tên (tiêu đề nhóm ở trang)
+            ->orderByRaw("CASE WHEN staff_role = 'KTV' THEN 0 ELSE 1 END")->orderBy('staff_name')->paginate(50)->withQueryString();
         $counts = [
-            'all' => Staff::count(),
-            'KTV' => Staff::where('staff_role', 'KTV')->count(),
-            'TX' => Staff::where('staff_role', 'TX')->count(),
+            'all' => $visible()->count(),
+            'KTV' => $visible()->where('staff_role', 'KTV')->count(),
+            'TX' => $visible()->where('staff_role', 'TX')->count(),
         ];
-        $hired = self::hiredNames();
 
         return view('pages.admin.staff.index', compact('getAllStaff', 'counts', 'hired'));
     }
@@ -55,7 +59,10 @@ class StaffController extends Controller
     {
         $linked = Staff::whereNotNull('user_id')->when($exceptStaffId, fn ($q) => $q->where('id', '!=', $exceptStaffId))
             ->pluck('staff_name', 'user_id');
-        return \App\Models\User::with('profile')->orderBy('name')->get()->mapWithKeys(function ($u) use ($linked) {
+        // Tài khoản đã khóa (người đã nghỉ) không chọn được; nhân viên đang gắn sẵn thì vẫn hiện để không mất liên kết
+        $current = $exceptStaffId ? Staff::whereKey($exceptStaffId)->value('user_id') : null;
+        return \App\Models\User::with('profile')->where(fn ($q) => $q->whereNull('locked_at')->when($current, fn ($w) => $w->orWhere('id', $current)))
+            ->orderBy('name')->get()->mapWithKeys(function ($u) use ($linked) {
             $full = trim(($u->profile->profile_firstname ?? '') . ' ' . ($u->profile->profile_lastname ?? ''));
             $label = ($full !== '' ? $full . ' · ' : '') . $u->name . ($u->department ? ' (' . $u->department . ')' : '');
             if (isset($linked[$u->id])) {
