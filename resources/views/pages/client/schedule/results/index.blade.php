@@ -40,5 +40,6 @@
 <script src="{{ versionResource('assets/js/support/file/filepond.js') }}"></script>
 <script src="{{ versionResource('assets/js/support/file/filepond-preview.js') }}"></script>
 <script src="{{ versionResource('assets/js/support/essential.js') }}"></script>
+<script src="{{ versionResource('assets/js/support/confirm-submit.js') }}"></script>
 <script src="{{ versionResource('assets/js/tool/schedule/details/schedule.js') }}"></script>
 @endpush

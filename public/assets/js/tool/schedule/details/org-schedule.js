@@ -1048,7 +1048,42 @@
     /*------------------
                                Handle Schedule
                             --------------------*/
-    $(document).on("click", ".submit-quantity-details", function () {
+    $(document).on("click", ".submit-quantity-details", function (e, confirmed) {
+        // Hỏi xác nhận trước khi gửi số ca / kết quả (assets/js/support/org-confirm-submit.js)
+        if (!confirmed && typeof schConfirm === "function") {
+            var btn = $(this);
+            var info = $(".event-info");
+            var val = function (sel) { return String($(sel).val() || "").trim(); };
+            var film = function (sel) { var v = val(sel); return v !== "" && v !== "0" ? v : ""; };
+            var qty = val(".order-quantity");
+            var sendTo = $(".order-send-result:checked").map(function () {
+                var lb = $(this).closest("label").text().trim() || $("label[for='" + this.id + "']").text().trim();
+                return lb || $(this).val();
+            }).get().join(", ");
+            var day = val(".ord-delivery-date");
+            if (/^\d{4}-\d{2}-\d{2}$/.test(day)) day = day.split("-").reverse().join("/");
+            schConfirm({
+                title: "Xác nhận cập nhật kết quả?",
+                rows: [
+                    ["Mã đơn", info.find(".event-order-id").text().trim()],
+                    ["Đơn vị", info.find(".event-unit").text().trim()],
+                    ["Công ty", info.find(".event-cty-name").text().trim()],
+                    ["Số cas", qty || "(trống)"],
+                    ["Bác sĩ đọc", $(".accountant-doctor-read option:selected").text().trim()],
+                    ["Phim 35 x 43", film(".accountant-35X43")],
+                    ["Polime", film(".accountant-polime")],
+                    ["Phim 8 x 10", film(".accountant-8X10")],
+                    ["Phim 10 x 12", film(".accountant-10X12")],
+                    ["Ngày giao kết quả", day],
+                    ["Hình thức trả", sendTo],
+                    ["File kết quả tổng", val("input[name=ord_total_file_name]")],
+                    ["Ghi chú", val(".accountant-note")],
+                ],
+                warn: qty === "" ? ["Chưa nhập số cas."] : [],
+                okText: "Xác nhận cập nhật",
+            }, function () { btn.trigger("click", [true]); });
+            return;
+        }
         var data = getValues();
         data.push(
             {

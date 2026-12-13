@@ -931,7 +931,35 @@ $(".select-drivers").on("change", function () {
 /*------------------
                                                    Handle Schedule
                                                 --------------------*/
-$(document).on("click", ".submit-quantity-technologist", function () {
+$(document).on("click", ".submit-quantity-technologist", function (e, confirmed) {
+    // Hỏi xác nhận trước khi gửi số ca thực tế (assets/js/support/org-confirm-submit.js)
+    if (!confirmed && typeof schConfirm === "function") {
+        var btn = $(this);
+        var info = $(".event-info");
+        var pick = function (sel) { return $(sel).find("option:selected").text().trim(); };
+        var qty = String($(".order-quantity-ktv").val() || "").trim();
+        var planned = String(info.find(".event-quantity").text() || "").trim();
+        var warn = [];
+        if (qty === "") warn.push("Chưa nhập số cas KTV chụp.");
+        else if (planned !== "" && !isNaN(+qty) && !isNaN(+planned) && +qty !== +planned)
+            warn.push("Số cas chụp (" + qty + ") khác số cas trên đơn (" + planned + ").");
+        schConfirm({
+            title: "Xác nhận cập nhật số cas?",
+            rows: [
+                ["Mã đơn", info.find(".event-order-id").text().trim()],
+                ["Đơn vị", info.find(".event-unit").text().trim()],
+                ["Công ty", info.find(".event-cty-name").text().trim()],
+                ["Số cas trên đơn", planned],
+                ["Số cas KTV chụp", qty || "(trống)"],
+                ["TX phụ KTV", pick(".driver-assistance")],
+                ["Công tác trên 250km", pick(".work-over-250")],
+                ["Ghi chú KTV", String($(".order-note-ktv").val() || "").trim()],
+            ],
+            warn: warn,
+            okText: "Xác nhận cập nhật",
+        }, function () { btn.trigger("click", [true]); });
+        return;
+    }
     var id = $(".event-info").find(".event-order-id").text();
     var order_quantity_draft = $(".order-quantity-ktv").val();
     var order_note_ktv = $(".order-note-ktv").val();
