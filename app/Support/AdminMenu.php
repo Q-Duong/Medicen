@@ -75,7 +75,8 @@ class AdminMenu
         $sections[] = ['title' => 'Lịch xe', 'items' => array_filter([
             ($admin || in_array($dept, config('schedule.user_departments', []), true)) ? $item('Xếp lịch xe', 'fas fa-shuttle-van', 'dispatch.index', [], 'dispatch.*', 'Xếp xe, tài xế, KTV; chấm công') : null,
             in_array($name, ['Admin', 'Sale'], true) ? $item('Lịch xe Sales', 'far fa-calendar-alt', 'schedules.sales.index') : null,
-            ($admin || in_array($name, ['Sale', 'SubAdmin'], true) || in_array($dept, config('schedule.user_departments', []), true)) ? $item('Lịch xe KTV', 'fas fa-calendar-check', 'schedules.technicians.index') : null,
+            // KTV (phòng Kỹ thuật / tài khoản Technician) cũng có mục này để từ trang quản trị quay về lịch của mình
+            ($admin || in_array($name, ['Sale', 'SubAdmin', 'Technician'], true) || in_array($dept, array_merge(config('schedule.user_departments', []), ['ky_thuat']), true)) ? $item('Lịch xe KTV', 'fas fa-calendar-check', 'schedules.technicians.index', [], 'schedules.technicians.*', 'Lịch chụp, nhập số ca, tổng hợp số ca tháng') : null,
             // Lịch Kết quả: cùng điều kiện với middleware schedules.role.results (tài khoản Admin, Office)
             in_array($name, ['Admin', 'Office'], true) ? $item('Lịch Kết quả', 'fas fa-file-medical', 'schedules.results.index', [], null, 'Cập nhật số ca, kết quả, file trả khách') : null,
         ])];
