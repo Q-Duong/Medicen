@@ -92,6 +92,8 @@ class SalesDay
             outputConfig: ['effort' => 'low'],
             requestOptions: ['timeout' => 120, 'maxRetries' => 1],
         );
+        // Trang Chi phí AI: ghi token / chi phí ước tính (không lưu nội dung)
+        \App\Services\AiCost\AiUsage::message('nhat_ky_sales', $message);
         $text = '';
         foreach ($message->content as $block) {
             if ($block instanceof TextBlock) {

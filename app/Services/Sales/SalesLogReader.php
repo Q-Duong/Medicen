@@ -52,6 +52,8 @@ class SalesLogReader
             outputConfig: ['effort' => 'low', 'format' => ['type' => 'json_schema', 'schema' => $this->schema()]],
             requestOptions: ['timeout' => 120, 'maxRetries' => 1],
         );
+        // Trang Chi phí AI: ghi token / chi phí ước tính (không lưu nội dung)
+        \App\Services\AiCost\AiUsage::message('doc_anh_chat', $message);
         if ($message->stopReason === 'refusal') {
             throw new RuntimeException('AI từ chối đọc nội dung này.');
         }

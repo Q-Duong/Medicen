@@ -362,6 +362,13 @@ Route::prefix('admin')->middleware(['auth'])->group(function () {
         Route::post('bai-hoc', 'storeLesson')->name('lesson_store');
         Route::post('bai-hoc/{lesson}', 'updateLesson')->name('lesson')->whereNumber('lesson');
     });
+    // Chi phí AI (chỉ Admin, kiểm tra trong controller): chi phí Anthropic, số dư ước tính, nhật ký gọi AI
+    Route::prefix('chi-phi-ai')->name('ai_cost.')->controller(\App\Http\Controllers\AiCostController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('cap-nhat', 'sync')->name('sync')->middleware('throttle:4,1');
+        Route::post('nap-tien', 'storeTopup')->name('topup');
+        Route::delete('nap-tien/{topup}', 'destroyTopup')->name('topup_destroy')->whereNumber('topup');
+    });
     // Việc trợ lý soạn sẵn chờ xác nhận (nhập thu tiền nhiều đơn): bấm Đồng ý mới ghi
     Route::prefix('tro-ly/xac-nhan')->name('assistant_action.')->middleware('access:debt_accountant')->controller(\App\Http\Controllers\AssistantActionController::class)->group(function () {
         Route::get('{token}', 'show')->name('show')->where('token', '[A-Za-z0-9]+');

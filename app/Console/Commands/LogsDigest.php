@@ -4,7 +4,7 @@ namespace App\Console\Commands;
 
 use App\Mail\FinanceMail;
 use App\Models\User;
-use App\Support\AssistantAccess;
+use App\Services\Claude\AssistantAccess;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Mail;

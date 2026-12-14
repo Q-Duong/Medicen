@@ -212,6 +212,8 @@ TXT;
                 thinking: ['type' => 'adaptive'],
                 requestOptions: ['timeout' => 180, 'maxRetries' => 1],
             );
+            // Trang Chi phí AI: ghi token / chi phí ước tính (không lưu nội dung)
+            \App\Services\AiCost\AiUsage::message('quet_tro_ly', $message);
         } catch (\Throwable $e) {
             Log::warning('Quét tình huống trợ lý lỗi', ['error' => $e->getMessage()]);
             throw $e;

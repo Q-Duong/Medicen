@@ -98,7 +98,7 @@ class TaxResearcher
 
     private function create(array $messages, string $system, int $maxSearches)
     {
-        return $this->client->messages->create(
+        $aiMessage = $this->client->messages->create(
             maxTokens: 16000,
             messages: $messages,
             model: config('tax.research.model'),
@@ -107,6 +107,9 @@ class TaxResearcher
             tools: [['type' => 'web_search_20260209', 'name' => 'web_search', 'maxUses' => $maxSearches]], // country VN chưa được hỗ trợ trong userLocation
             requestOptions: ['timeout' => 300, 'maxRetries' => 1],
         );
+        \App\Services\AiCost\AiUsage::message('thue', $aiMessage);
+
+        return $aiMessage;
     }
 
     /** Lấy mảng JSON trong khối ```json cuối cùng */

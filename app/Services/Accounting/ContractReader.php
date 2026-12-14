@@ -34,6 +34,8 @@ class ContractReader
             thinking: ['type' => 'adaptive'],
             requestOptions: ['timeout' => 240, 'maxRetries' => 1],
         );
+        // Trang Chi phí AI: ghi token / chi phí ước tính (không lưu nội dung)
+        \App\Services\AiCost\AiUsage::message('doc_hop_dong', $message);
         if ($message->stopReason === 'refusal') {
             throw new RuntimeException('AI từ chối đọc tài liệu này.');
         }

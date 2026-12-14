@@ -37,6 +37,8 @@ class Kernel extends ConsoleKernel
         $schedule->command('finance:cash-alert')->dailyAt('07:00');
         $schedule->command('finance:cfo-report')->monthlyOn(3, '08:00')->withoutOverlapping(60);
         // Thuế: học lại từ dữ liệu công ty, AI tìm quy định thuế mới, email cảnh báo thuế (chỉ khi có điều mới)
+        // Chi phí AI: lấy chi phí theo ngày từ Anthropic (cần ANTHROPIC_ADMIN_KEY; không có thì bỏ qua)
+        $schedule->command('ai:cost-sync')->dailyAt('06:40')->withoutOverlapping(20);
         // Lỗi hệ thống: email tổng hợp lỗi trong log từ lần gửi trước (không có lỗi thì không gửi)
         $schedule->command('logs:digest')->dailyAt('07:20')->withoutOverlapping(10);
         $schedule->command('tax:daily')->dailyAt(config('tax.daily_at', '07:00'))->withoutOverlapping(60);

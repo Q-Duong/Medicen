@@ -75,6 +75,7 @@ class FinanceCfoReport extends Command
         try {
             $sessionId = $runner->startSession(self::DEPARTMENT, "Tự động - {$conversation->title}", ['user_id' => $user->id, 'conversation_id' => $conversation->id, 'auto' => 'cfo-report']);
             $conversation->update(['claude_session_id' => $sessionId]);
+            $runner->usageFeature = 'bao_cao_cfo'; // nhật ký Chi phí AI
             $result = $runner->ask(self::DEPARTMENT, $sessionId, $prompt, $user, $modeNote);
         } catch (Throwable $e) {
             $conversation->messages()->create(['role' => 'error', 'content' => 'Lập báo cáo tự động lỗi: ' . $e->getMessage()]);

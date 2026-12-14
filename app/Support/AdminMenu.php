@@ -119,6 +119,7 @@ class AdminMenu
         }
         if (AssistantAccess::isFullAdmin($user)) {
             $ai[] = $item('Trợ lý học việc', 'fas fa-graduation-cap', 'assistant_learning.index', [], 'assistant_learning.*', 'Tình huống trợ lý chưa làm được, bài học');
+            $ai[] = $item('Chi phí AI', 'fas fa-coins', 'ai_cost.index', [], 'ai_cost.*', 'Tiền Anthropic trừ, số dư còn lại, AI dùng vào việc gì');
         }
         $sections[] = ['title' => 'Trợ lý AI', 'items' => $ai];
 

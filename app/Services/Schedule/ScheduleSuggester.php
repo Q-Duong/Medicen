@@ -831,6 +831,8 @@ TXT;
             messages: [['role' => 'user', 'content' => json_encode($payload, JSON_UNESCAPED_UNICODE)]],
             outputConfig: ['effort' => 'low', 'format' => ['type' => 'json_schema', 'schema' => $schema]],
         );
+        // Trang Chi phí AI: ghi token / chi phí ước tính (không lưu nội dung)
+        \App\Services\AiCost\AiUsage::message('xep_lich', $message);
 
         $json = null;
         foreach ($message->content as $block) {

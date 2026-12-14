@@ -74,9 +74,11 @@ class DepartmentAgentRunner
 
         $replyParts = [];
         $toolLog = [];
+        $usage = [];
 
         try {
             foreach ($stream as $event) {
+                $this->addUsage($usage, $event);
                 switch ($event->type) {
                     case 'agent.message':
                         // Chỉ giữ tin nhắn cuối cùng của lượt (các tin trước thường là "để em kiểm tra…")
@@ -126,6 +128,7 @@ class DepartmentAgentRunner
             }
         } finally {
             $stream->close();
+            $this->logUsage($this->usageFeature ?? 'tro_ly_' . $department, $department, $usage, $user);
         }
 
         $reply = trim((string) end($replyParts));
@@ -192,6 +195,13 @@ class DepartmentAgentRunner
 
         $started = $state['event_id'] === null;
         $replyParts = [];
+        // Token của lượt này (mỗi lần poll đọc lại cả lượt; chỉ ghi khi lượt xong)
+        $usage = [];
+        $done = function (array $r) use ($department, &$usage, $user) {
+            $this->logUsage('tro_ly_' . $department, $department, $usage, $user);
+
+            return $r;
+        };
 
         foreach ($events as $event) {
             if (!$started) {
@@ -199,6 +209,7 @@ class DepartmentAgentRunner
                 $started = $event->type === 'user.message' && $event->id === $state['event_id'];
                 continue;
             }
+            $this->addUsage($usage, $event);
 
             switch ($event->type) {
                 case 'agent.message':
@@ -246,22 +257,22 @@ class DepartmentAgentRunner
                     if ($event->stopReason->type !== 'requires_action') {
                         $reply = trim((string) end($replyParts));
 
-                        return ['done' => true, 'reply' => $reply !== '' ? $reply : '(Trợ lý không trả lời.)'];
+                        return $done(['done' => true, 'reply' => $reply !== '' ? $reply : '(Trợ lý không trả lời.)']);
                     }
                     break;
 
                 case 'session.status_terminated':
                     $reply = trim((string) end($replyParts));
 
-                    return ['done' => true, 'reply' => $reply !== '' ? $reply : '(Trợ lý không trả lời.)'];
+                    return $done(['done' => true, 'reply' => $reply !== '' ? $reply : '(Trợ lý không trả lời.)']);
 
                 case 'session.error':
-                    return ['done' => true, 'error' => 'Agent báo lỗi: ' . ($event->error->message ?? 'không rõ')];
+                    return $done(['done' => true, 'error' => 'Agent báo lỗi: ' . ($event->error->message ?? 'không rõ')]);
             }
         }
 
         if (time() - $state['started_at'] > config('claude.reply_timeout', 240)) {
-            return $this->timeout($sessionId, $state, $replyParts);
+            return $done($this->timeout($sessionId, $state, $replyParts));
         }
 
         return ['done' => false];
@@ -292,6 +303,33 @@ class DepartmentAgentRunner
         }
 
         return ['done' => true, 'error' => 'Trợ lý trả lời quá lâu, đã dừng. Vui lòng hỏi lại ngắn gọn hơn (hoặc thu hẹp khoảng ngày / phạm vi).'];
+    }
+
+    /** Chức năng ghi vào nhật ký Chi phí AI cho lần ask() kế tiếp (vd bao_cao_cfo); trống = tro_ly_<phòng> */
+    public ?string $usageFeature = null;
+
+    /** Cộng token của một lần gọi model trong phiên trợ lý (event span.model_request_end) */
+    private function addUsage(array &$usage, $event): void
+    {
+        if (($event->type ?? null) !== 'span.model_request_end' || !isset($event->modelUsage)) {
+            return;
+        }
+        $u = $event->modelUsage;
+        $usage['calls'] = ($usage['calls'] ?? 0) + 1;
+        $usage['in'] = ($usage['in'] ?? 0) + (int) $u->inputTokens;
+        $usage['out'] = ($usage['out'] ?? 0) + (int) $u->outputTokens;
+        $usage['cr'] = ($usage['cr'] ?? 0) + (int) $u->cacheReadInputTokens;
+        $usage['cw'] = ($usage['cw'] ?? 0) + (int) $u->cacheCreationInputTokens;
+    }
+
+    /** Ghi một lượt trợ lý vào nhật ký Chi phí AI (model theo cấu hình trợ lý phòng; phí chạy phiên tính riêng ở số Anthropic) */
+    private function logUsage(string $feature, string $department, array $usage, ?User $user): void
+    {
+        if (!$usage) {
+            return;
+        }
+        \App\Services\AiCost\AiUsage::record($feature, config("claude.departments.{$department}.model") ?: config('claude.model'),
+            $usage['in'] ?? 0, $usage['out'] ?? 0, $usage['cr'] ?? 0, $usage['cw'] ?? 0, 0, $usage['calls'] ?? 1, $user?->id);
     }
 
     /** Kết quả tra cứu gửi cho trợ lý dài quá bấy nhiêu ký tự thì cắt (tốn token, chậm) */
