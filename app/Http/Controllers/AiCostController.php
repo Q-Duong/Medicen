@@ -93,7 +93,8 @@ class AiCostController extends Controller
         }
         $topups = (float) AiTopup::where('kind', 'nap')->where('paid_on', '>=', $from)
             ->when($anchor, fn ($q) => $q->where(fn ($w) => $w->where('paid_on', '>', $from)->orWhere('id', '>', $anchor->id)))->sum('amount_usd');
-        $spent = (float) AiCostDay::where('day', '>=', $from)->sum('amount_usd');
+        // Số dư thật trên Console đã trừ phần chi phí Anthropic đã báo lúc ghi (baseline) → chỉ trừ phần phát sinh sau
+        $spent = max(0.0, (float) AiCostDay::where('day', '>=', $from)->sum('amount_usd') - ($anchor?->baseline_usd ?? 0));
 
         return ['from' => $from, 'start' => $start, 'topups' => $topups, 'spent' => $spent, 'left' => $start + $topups - $spent, 'anchor' => (bool) $anchor];
     }
@@ -107,7 +108,11 @@ class AiCostController extends Controller
             'amount_usd' => ['required', 'numeric', 'min:0', 'max:1000000'],
             'note' => ['nullable', 'string', 'max:300'],
         ]);
-        AiTopup::create($data + ['created_by' => Auth::id()]);
+        // Số dư thật ghi trong hôm nay: Console đã trừ chi phí hôm nay → nhớ khoản Anthropic đã báo tới lúc này để không trừ lại.
+        // Ghi cho ngày cũ thì coi là số dư đầu ngày đó.
+        $baseline = $data['kind'] === 'dau_ky' && Carbon::parse($data['paid_on'])->isToday()
+            ? (float) AiCostDay::where('day', '>=', $data['paid_on'])->sum('amount_usd') : 0.0;
+        AiTopup::create($data + ['baseline_usd' => $baseline, 'created_by' => Auth::id()]);
 
         return back()->with('success', $data['kind'] === 'dau_ky' ? 'Đã ghi số dư thật để đối chiếu. Số dư ước tính tính lại từ ngày này.' : 'Đã ghi lần nạp tiền.');
     }

@@ -57,7 +57,7 @@
                 <h2 class="rp-card__title"><i class="fas fa-wallet"></i> Còn lại (ước tính)</h2>
                 @if ($balance)
                     <p class="rp-kpi__big {{ $balance['left'] < $low ? 'is-neg' : 'is-pos' }}">{{ $usd($balance['left']) }}</p>
-                    <p class="rp-kpi__note">≈ {{ $vnd($balance['left']) }} · {{ $balance['anchor'] ? 'số dư thật' : 'đã nạp' }} {{ $usd($balance['start'] + $balance['topups']) }} − đã trừ {{ $usd($balance['spent']) }} từ {{ \Carbon\Carbon::parse($balance['from'])->format('d/m/Y') }}</p>
+                    <p class="rp-kpi__note">≈ {{ $vnd($balance['left']) }} · {{ $balance['anchor'] ? 'số dư thật' : 'đã nạp' }} {{ $usd($balance['start'] + $balance['topups']) }} − đã dùng {{ $usd($balance['spent']) }} sau khi ghi ({{ \Carbon\Carbon::parse($balance['from'])->format('d/m/Y') }})</p>
                 @else
                     <p class="rp-kpi__big">—</p>
                     <p class="rp-kpi__note">Ghi số dư thật đang thấy trên Console (mục bên dưới) để web tính.</p>

@@ -11,5 +11,5 @@ class AiTopup extends Model
 
     protected $guarded = ['id'];
 
-    protected $casts = ['paid_on' => 'date', 'amount_usd' => 'float'];
+    protected $casts = ['paid_on' => 'date', 'amount_usd' => 'float', 'baseline_usd' => 'float'];
 }
