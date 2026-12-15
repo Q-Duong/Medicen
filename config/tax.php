@@ -25,7 +25,7 @@ return [
     // Cập nhật hằng ngày: AI (Claude) + tìm web
     'research' => [
         'enabled' => (bool) env('TAX_RESEARCH_ENABLED', true),
-        'model' => env('TAX_RESEARCH_MODEL', env('CLAUDE_MODEL', 'claude-opus-5-5')),
+        'model' => env('TAX_RESEARCH_MODEL', 'claude-sonnet-5-5'), // Sonnet: rẻ khoảng một nửa Opus, đủ cho tìm và tóm tắt văn bản thuế
         'max_searches_daily' => (int) env('TAX_RESEARCH_MAX_SEARCHES', 6),
         'max_searches_full' => 8,   // mỗi chủ đề khi học lại toàn bộ (tax:learn --full)
         'lookback_days' => 10,      // tin mới trong bao nhiêu ngày gần đây
