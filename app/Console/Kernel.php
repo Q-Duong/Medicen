@@ -43,6 +43,8 @@ class Kernel extends ConsoleKernel
         $schedule->command('logs:digest')->dailyAt('07:20')->withoutOverlapping(10);
         // File gửi qua Trợ lý Kế toán: quá 7 ngày chưa lưu vào trang nào thì xóa
         $schedule->command('assistant:clean-files')->dailyAt('03:30');
+        // Tổng hợp nhật ký hoạt động: mỗi người mỗi ngày làm gì (thói quen công việc, gợi ý trợ lý)
+        $schedule->command('activity:rollup --days=1')->dailyAt('00:20');
         $schedule->command('tax:daily')->dailyAt(config('tax.daily_at', '07:00'))->withoutOverlapping(60);
     }
 

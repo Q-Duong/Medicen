@@ -451,6 +451,21 @@ class AccountantTools implements DepartmentTools
             ],
             ...ContractPriceTool::definitions(),
             [
+                'name' => 'thoi_quen_lam_viec',
+                'description' => 'CHỈ ADMIN / SUBADMIN. Thói quen công việc trên web theo bảng tổng hợp mỗi ngày (tới 180 ngày): mỗi người làm việc gì tốn thời gian nhất, '
+                    . 'giờ bắt đầu / kết thúc thường lệ, việc nào lặp lại dồn dập (nên giao trợ lý), đã nhờ trợ lý bao nhiêu, gợi ý "nhờ trợ lý" đã hiện / được bấm. '
+                    . 'Dùng cho câu hỏi tổng quát: "tuần / tháng này mọi người tốn thời gian vào việc gì", "việc nào nên để trợ lý làm", "chị X hay làm gì". '
+                    . 'Cần chi tiết từng thao tác theo giờ thì dùng hoat_dong_nhan_vien.',
+                'input_schema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'so_ngay' => ['type' => 'integer', 'description' => 'Số ngày gần nhất (7–180), mặc định 30'],
+                        'nhan_vien' => ['type' => 'string', 'description' => 'Tên / email để lọc một người (tùy chọn)'],
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+            [
                 'name' => 'hoat_dong_nhan_vien',
                 'description' => 'CHỈ ADMIN / SUBADMIN. Nhân viên đã làm gì trên web Medicen theo DÒNG THỜI GIAN: mỗi ngày vào lúc mấy giờ, thao tác cuối lúc mấy giờ, '
                     . 'thời gian hoạt động, đăng nhập (IP, thiết bị), trang đã mở, từng thao tác (giờ, trang, việc, thay đổi số cũ → số mới) ở mọi trang (đơn hàng, '
@@ -510,6 +525,7 @@ class AccountantTools implements DepartmentTools
             'cong_no_ct' => $this->ctBook((int) ($input['nam'] ?? now()->year), $this->optString($input, 'benh_vien'), (bool) ($input['chi_tiet'] ?? false)),
             'so_vcb_chu_loc' => $this->vcbBook((int) ($input['nam'] ?? now()->year), isset($input['thang']) ? (int) $input['thang'] : null),
             'hoat_dong_nhan_vien' => $this->staffActivity($input, $user),
+            'thoi_quen_lam_viec' => app(\App\Services\Activity\WorkHabits::class)->forAssistant($user, $input),
             'nhat_ky_sales' => app(\App\Services\Sales\SalesLogTool::class)->call($input, $user),
             'xem_don_hang' => app(OrderLookupTool::class)->call($input),
             'doi_chieu_so_ca' => app(CaseCountCheckTool::class)->call($input),

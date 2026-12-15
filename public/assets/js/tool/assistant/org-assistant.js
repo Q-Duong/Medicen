@@ -791,6 +791,18 @@
         send.classList.toggle('is-empty', !input.value.trim() && !hasForm);
     }
     input.addEventListener('input', () => { autoGrow(); updateSend(); });
+    // ?hoi=… (gợi ý "nhờ trợ lý" từ trang khác): điền sẵn câu hỏi, người dùng viết tiếp rồi gửi
+    try {
+        const qs = new URLSearchParams(location.search);
+        const ask = qs.get('hoi');
+        if (ask && !input.value) {
+            input.value = ask;
+            autoGrow(); updateSend();
+            setTimeout(() => { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }, 80);
+            qs.delete('hoi');
+            history.replaceState(null, '', location.pathname + (qs.toString() ? '?' + qs : '') + location.hash);
+        }
+    } catch (e) {}
 
     form.addEventListener('submit', async function (e) {
         e.preventDefault();

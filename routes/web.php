@@ -249,6 +249,9 @@ Route::prefix('admin')->middleware(['auth'])->group(function () {
     // Trang đích (Công nợ / Hợp đồng / Tài liệu) tải file đã thả vào chat để tự đọc
     Route::get('tro-ly/tep/{file}', [\App\Http\Controllers\AssistantFileController::class, 'raw'])->name('assistant.files.raw')->whereNumber('file');
     Route::post('tro-ly/tep/{file}/da-doc', [\App\Http\Controllers\AssistantFileController::class, 'used'])->name('assistant.files.used')->whereNumber('file');
+    // Thấy việc lặp đi lặp lại → gợi ý nhờ trợ lý (trang gọi mỗi phút, chỉ đọc nhật ký 15 phút gần nhất của chính người dùng)
+    Route::get('tro-ly/goi-y', [\App\Http\Controllers\AssistantNudgeController::class, 'check'])->name('assistant.nudge')->middleware('throttle:6,1');
+    Route::post('tro-ly/goi-y/{nudge}', [\App\Http\Controllers\AssistantNudgeController::class, 'act'])->name('assistant.nudge.act')->whereNumber('nudge');
 
     //Xếp lịch xe: phòng Điều phối xếp lịch (config schedule.user_departments) và Admin
     Route::prefix('xep-lich')->name('dispatch.')->middleware('department:' . implode(',', config('schedule.user_departments', [])))->group(function () {

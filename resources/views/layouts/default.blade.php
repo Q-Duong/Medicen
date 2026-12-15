@@ -97,6 +97,9 @@
           "url": "https://www.medicen.tech/"
         }
         </script>
+    @if (Auth::check() && \App\Services\Claude\AssistantAccess::assistantsFor(Auth::user()))
+        <script src="{{ versionResource('assets/js/tool/assistant-nudge.js') }}" data-check-url="{{ route('assistant.nudge') }}" data-act-url="{{ route('assistant.nudge.act', '__ID__') }}" defer></script>
+    @endif
     @stack('js')
     @if ($internalPage)
         {{-- Bảng lịch: thứ, cuối tuần, hôm nay, nút Hôm nay (assets/js/tool/org-schedule-enhance.js) --}}

@@ -94,6 +94,9 @@
     <script src="{{ versionResource('backend/js/tool/main.min.js') }}"></script>
     {{-- Chuông thông báo trên header: assets/js/tool/org-shell.js --}}
     <script src="{{ versionResource('assets/js/tool/shell.js') }}" defer></script>
+    @if (Auth::check() && \App\Services\Claude\AssistantAccess::assistantsFor(Auth::user()))
+        <script src="{{ versionResource('assets/js/tool/assistant-nudge.js') }}" data-check-url="{{ route('assistant.nudge') }}" data-act-url="{{ route('assistant.nudge.act', '__ID__') }}" defer></script>
+    @endif
     @stack('js')
     {{-- [if lte IE 8]><script language="javascript" type="text/javascript" src="js/flot-chart/excanvas.min.js"></script><![endif] --}}
     <script src="{{ asset('backend/js/jquery.scrollTo.js') }}"></script>

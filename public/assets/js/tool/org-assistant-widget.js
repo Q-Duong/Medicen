@@ -284,6 +284,25 @@
         return true;
     };
 
+    // Mở khung chat, chọn trợ lý phòng, cuộc trò chuyện mới, điền sẵn câu hỏi để người dùng viết tiếp (không tự gửi) — gợi ý "nhờ trợ lý"
+    window.assistantPrefill = function (text, deptKey) {
+        const d = deptKey ? cfg.depts.find((x) => x.key === deptKey) : dept;
+        if (!d || busy) return false;
+        if (d !== dept) {
+            dept = d;
+            store.set('dept', dept.key);
+            if (deptSel) deptSel.value = dept.key;
+        }
+        setConv(null);
+        loaded = true;
+        body.innerHTML = '';
+        open(true);
+        input.value = String(text || '');
+        autosize();
+        setTimeout(() => { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }, 60);
+        return true;
+    };
+
     // Đang mở ở trang trước thì mở tiếp (trên máy tính); có câu đang chờ thì hỏi tiếp
     if (store.get('open') === '1' && window.innerWidth > 640) open(true);
     else if (store.get('conv:' + dept.key)) load();
