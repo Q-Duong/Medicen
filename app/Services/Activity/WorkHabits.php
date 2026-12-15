@@ -42,14 +42,14 @@ class WorkHabits
             return ['ket_qua' => 'Chưa có số liệu tổng hợp trong khoảng này.', 'so_lieu_tu' => $first];
         }
 
-        $users = User::whereIn('id', $rows->pluck('user_id')->unique())->get()->keyBy('id');
+        $users = User::with('profile:id,profile_firstname,profile_lastname')->whereIn('id', $rows->pluck('user_id')->unique())->get()->keyBy('id');
         $labels = collect(config('activity.areas', []))->mapWithKeys(fn ($a) => [$a[0] => $a[1]])->merge(ActivityLog::AREAS);
         $nudges = DB::table('assistant_nudges')->where('shown_at', '>=', $from)->get()->groupBy('user_id');
 
         $people = [];
         foreach ($rows->groupBy('user_id') as $uid => $list) {
             $u = $users[$uid] ?? null;
-            $name = $u?->name ?: $list->last()->user_name;
+            $name = $u ? $timeline->nameOf($u) : $list->last()->user_name; // họ tên thật (hồ sơ nhân viên) + bộ phận
             if ($who !== '' && !str_contains(mb_strtolower($name . ' ' . ($u?->email ?? '')), mb_strtolower($who))) {
                 continue;
             }
