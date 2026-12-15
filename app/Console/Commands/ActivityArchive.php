@@ -42,7 +42,7 @@ class ActivityArchive extends Command
         }
         $this->info('Đã lưu ' . $path);
 
-        $to = config('activity.alert_to', []);
+        $to = \App\Support\OwnerMail::with(config('activity.alert_to', []));
         if ($to && !$this->option('no-mail')) {
             try {
                 Mail::to($to)->send(new FinanceMail('🗄️ Lưu trữ nhật ký hoạt động tháng ' . $month->format('m/Y'), 'emails.activity.archive', [

@@ -33,6 +33,9 @@ return [
     |
     */
 
+    // Email chủ hệ thống: luôn nhận mail quan trọng (sao lưu, lỗi hệ thống, cảnh báo / lưu trữ nhật ký). Nhiều email cách nhau dấu phẩy.
+    'owner_to' => env('OWNER_MAIL_TO', ''),
+
     'mailers' => [
         'smtp' => [
             'transport' => 'smtp',

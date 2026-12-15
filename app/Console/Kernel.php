@@ -46,6 +46,8 @@ class Kernel extends ConsoleKernel
         $schedule->command('assistant:clean-files')->dailyAt('03:30');
         // Tổng hợp nhật ký hoạt động: mỗi người mỗi ngày làm gì (thói quen công việc, gợi ý trợ lý)
         $schedule->command('activity:rollup --days=1')->dailyAt('00:20');
+        // Sao lưu cơ sở dữ liệu mỗi đêm, gửi file qua email cho chủ hệ thống (OWNER_MAIL_TO); không xóa bản cũ
+        $schedule->command('db:backup')->dailyAt('01:30')->withoutOverlapping(30);
         $schedule->command('tax:daily')->dailyAt(config('tax.daily_at', '07:00'))->withoutOverlapping(60);
     }
 

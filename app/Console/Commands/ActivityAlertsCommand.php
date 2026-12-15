@@ -26,7 +26,7 @@ class ActivityAlertsCommand extends Command
 
     public function handle(ActivityAlerts $alerts): int
     {
-        $to = config('activity.alert_to', []);
+        $to = \App\Support\OwnerMail::with(config('activity.alert_to', []));
         if (!$to && !$this->option('dry')) {
             $this->info('Chưa cấu hình ACTIVITY_ALERT_TO, không gửi.');
 

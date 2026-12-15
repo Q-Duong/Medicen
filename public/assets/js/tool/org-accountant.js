@@ -1527,9 +1527,25 @@ $(document).ready(function () {
                 if (!accDateCommit($(this))) return false;
             }
             applyCellEdit($(this));
+            // Đang gõ (input) thì đợi ngừng gõ ~1 giây mới lưu một lần, tránh lưu và ghi nhật ký từng phím ("09" → "09/" → …);
+            // chọn xong / rời ô (change) thì lưu ngay
+            const t = row.data("accSaveTimer");
+            if (t) clearTimeout(t);
+            if (e.type === "input" && !$(this).is("select")) {
+                row.data("accSaveTimer", setTimeout(() => { row.removeData("accSaveTimer"); saveRowToServer(row); }, 1000));
+                return;
+            }
+            row.removeData("accSaveTimer");
             saveRowToServer(row);
         }
     );
+    // Rời trang khi còn ô vừa gõ chưa lưu: lưu ngay
+    window.addEventListener("pagehide", function () {
+        $(".tbody-content tr[data-id]").each(function () {
+            const row = $(this), t = row.data("accSaveTimer");
+            if (t) { clearTimeout(t); row.removeData("accSaveTimer"); saveRowToServer(row); }
+        });
+    });
 
     // Ghi nhận một ô vừa đổi: tự chọn trạng thái thanh toán, đánh dấu ô người dùng sửa, tính lại các ô liên kết.
     // Dùng cho nhập tay lẫn dán / xóa nhiều ô (khi đó lưu chung một lần).

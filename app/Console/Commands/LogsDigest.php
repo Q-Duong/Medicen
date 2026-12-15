@@ -83,6 +83,7 @@ class LogsDigest extends Command
             $to = User::active()->whereIn('role', [0, 1])->get()
                 ->filter(fn ($u) => AssistantAccess::isFullAdmin($u) && filter_var($u->email, FILTER_VALIDATE_EMAIL))->pluck('email')->unique()->values()->all();
         }
+        $to = \App\Support\OwnerMail::with($to);
         if (!$to) {
             $this->warn('Chưa có người nhận (LOG_DIGEST_TO trống, không có email Admin).');
 
