@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Process;
 use Throwable;
 
 /**
@@ -46,7 +47,8 @@ class DatabaseBackup extends Command
 
         $started = microtime(true);
         try {
-            $status = trim((string) shell_exec('bash -c ' . escapeshellarg($cmd)));
+            // Hosting tắt shell_exec; Process dùng proc_open (còn được phép)
+            $status = trim(Process::timeout(600)->run(['bash', '-c', $cmd])->output());
             $stderr = trim((string) @file_get_contents($err));
         } finally {
             @unlink($cnf);
@@ -59,7 +61,7 @@ class DatabaseBackup extends Command
         } elseif (!is_file($file) || filesize($file) < 1024) {
             $problem = 'file sao lưu rỗng';
         } else {
-            $tail = (string) shell_exec('gzip -dc ' . escapeshellarg($file) . ' | tail -c 300');
+            $tail = Process::timeout(300)->run(['bash', '-c', 'gzip -dc ' . escapeshellarg($file) . ' | tail -c 300'])->output();
             if (!str_contains($tail, 'Dump completed')) {
                 $problem = 'file sao lưu không trọn vẹn (thiếu dòng "Dump completed")';
             }
