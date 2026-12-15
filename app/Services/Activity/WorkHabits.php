@@ -33,7 +33,7 @@ class WorkHabits
 
         $rows = DB::table('activity_daily_stats')
             ->where('day', '>=', $from->toDateString())
-            ->whereNotNull('user_id')
+            ->where('user_id', '>', 0)
             ->when($hidden, fn ($q) => $q->whereNotIn('user_id', $hidden))
             ->whereNotIn('action', ['dang_nhap', 'dang_xuat'])
             ->get();

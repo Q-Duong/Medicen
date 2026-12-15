@@ -20,9 +20,10 @@ class Kernel extends ConsoleKernel
         // Trợ lý học việc: quét chat tìm các lần trợ lý trả lời chưa được (18:30), thứ Hai gửi email tổng hợp
         $schedule->command('assistant:gaps')->dailyAt('18:30')->days([0, 2, 3, 4, 5, 6])->withoutOverlapping(30);
         $schedule->command('assistant:gaps --email')->mondays()->at('18:30')->withoutOverlapping(30);
-        // Nhật ký hoạt động: lưu trữ tháng cũ ra Excel (gửi mail) rồi xóa, giữ trên web config('activity.keep_months') tháng
+        // Nhật ký hoạt động: lưu trữ tháng cũ ra Excel (gửi mail); không xóa trên web
         $schedule->command('activity:archive')->monthlyOn(1, '02:00')->withoutOverlapping(60);
-        $schedule->command('activity:prune')->monthlyOn(1, '02:30');
+        // Không tự xóa nhật ký hoạt động nữa: Admin yêu cầu giữ lại hết (dữ liệu thói quen làm việc, ~1 MB / tháng). Lệnh activity:prune vẫn còn để chạy tay nếu cần.
+        // $schedule->command('activity:prune')->monthlyOn(1, '02:30');
         // Nhật ký hoạt động: báo ngay việc nặng (mỗi 5 phút) + tổng hợp việc đáng chú ý cuối ngày (người nhận ACTIVITY_ALERT_TO)
         $schedule->command('activity:alerts')->everyFiveMinutes()->withoutOverlapping(10);
         $schedule->command('activity:alerts --daily')->dailyAt(config('activity.alert_daily_at', '19:30'))->withoutOverlapping(30);
