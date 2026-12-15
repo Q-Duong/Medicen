@@ -34,6 +34,8 @@ return [
         'connectWithUs' => 'Connect with us',
         'copy' => 'Copyright © DG Gonstead. 2026 All rights reserved.',
         'ctyName' => 'REHABILITATION TECHNICAL FACILITY UNDER DG GONSTEAD CO., LTD',
+        'memberLabel' => 'Member company:',
+        'memberCompany' => 'AI Healthcare (AIH) - Y Khoa AI Co., Ltd.',
         'businessLicense' => 'License No: 10406/HCM-GPHĐ issued by Ho Chi Minh City Department of Health on December 10, 2024',
     ],
 

@@ -1,0 +1,104 @@
+/* Lưu trữ kết quả X-quang (bộ phận Kết quả). Bản đọc được; bản chạy là results-archive.css (esbuild --minify). Dùng cùng staff.css (sf-*). */
+
+.rk { --rk-muted: #73716c; --rk-line: #e7e3da; }
+.rk-sub { margin-top: 2px; color: var(--rk-muted); font-size: 12.5px; line-height: 1.4; }
+.rk-ok { color: #15803d; }
+.rk-crumb { margin: 0 0 4px; font-size: 13px; color: var(--rk-muted); }
+.rk-crumb a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.sf-head h1 small, .sf-section small { color: var(--rk-muted); font-size: 0.6em; font-weight: 400; margin-left: 6px; }
+.rk-name { min-width: 170px; }
+.rk-file { max-width: 320px; font-size: 12.5px; color: var(--rk-muted); word-break: break-word; }
+.rk-src { margin-top: 14px; word-break: break-word; }
+
+.rk-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
+.rk-chips a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--rk-line); border-radius: 999px; background: #fff; color: #2b2a27; font-size: 13.5px; text-decoration: none; }
+.rk-chips a b { font-weight: 600; color: var(--rk-muted); }
+.rk-chips a.is-alert b { color: #b42318; }
+.rk-chips a.is-active { background: #2b2a27; border-color: #2b2a27; color: #fff; }
+.rk-chips a.is-active b { color: #fff; }
+
+.rk-help { margin: 0 0 14px; font-size: 13px; color: var(--rk-muted); line-height: 1.55; }
+.rk-note { margin: 0 0 16px; padding: 10px 14px; border-radius: 10px; background: #f6f3ec; font-size: 13.5px; line-height: 1.55; }
+.rk-note a { text-decoration: underline; text-underline-offset: 2px; }
+
+.rk-res { display: block; font-size: 13px; line-height: 1.45; min-width: 220px; }
+.rk-res--bad { color: #8a1c12; }
+.rk-res--ok { color: #15803d; }
+.rk-dn { color: #2b2a27; }
+
+.rk-tag { display: inline-block; padding: 2px 9px; border-radius: 999px; background: #f1efe9; font-size: 12px; white-space: nowrap; }
+.rk-tag--ok { background: #e3f4e8; color: #15803d; }
+.rk-tag--bad { background: #fde8e6; color: #b42318; }
+.rk-tag--warn { background: #fff1dc; color: #b45309; }
+.rk-tag--muted { background: #eeece6; color: var(--rk-muted); }
+.rk-note--ok { background: #e8f5ec; color: #166534; }
+.rk-note--warn { background: #fff4e0; }
+.rk-note ul { margin: 6px 0 0; padding-left: 18px; }
+.rk-req { color: #b42318; }
+.rk-upload { margin: 0 0 16px; border: 1px solid var(--rk-line); border-radius: 12px; background: #fff; }
+.rk-upload summary { cursor: pointer; padding: 11px 14px; font-weight: 600; font-size: 14px; }
+.rk-upload summary i { color: #c96442; margin-right: 6px; }
+.rk-upload__form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; padding: 4px 14px 14px; }
+.rk-upload__form .sf-field small { display: block; }
+.rk-upload__form .sf-filters__actions { grid-column: 1 / -1; }
+@media (max-width: 768px) { .rk-upload__form { grid-template-columns: 1fr; } }
+.rk-gen { margin: 0 0 18px; padding: 4px 0 0; }
+.rk-gen .sf-section i { color: #2b579a; margin-right: 6px; }
+.rk-gen__form { padding: 12px 14px 14px; border: 1px solid var(--rk-line); border-radius: 12px; background: #fff; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.rk-gen__company { grid-column: span 2; }
+.rk-warn { color: #b45309; }
+@media (max-width: 1100px) { .rk-gen__form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 768px) { .rk-gen__form { grid-template-columns: 1fr; } .rk-gen__company { grid-column: auto; } }
+.rk-more { margin-top: 8px; }
+
+@media (max-width: 768px) {
+    .rk-res, .rk-name { min-width: 0; }
+    .rk-file { max-width: none; }
+}
+
+/* Biên bản bàn giao */
+.rk-handover td { vertical-align: top; }
+.rk-handover tr.is-muted td { opacity: .55; }
+.rk-in { width: 100%; padding: 6px 8px; border: 1px solid #d2d2d7; border-radius: 8px; font: inherit; background: #fff; }
+.rk-in:focus { outline: none; border-color: #0071e3; box-shadow: 0 0 0 3px rgba(0, 113, 227, .15); }
+.rk-in--date { min-width: 130px; }
+.rk-in--wide { min-width: 280px; }
+.rk-in--num { width: 90px; }
+.rk-actions { display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+.rk-actions form { margin: 0; }
+
+/* Gộp công ty trùng tên */
+.rk-merge td { vertical-align: top; }
+.rk-keep { display: flex; gap: 6px; align-items: flex-start; font-weight: 500; }
+.rk-keep input { margin-top: 3px; }
+.rk-merge-bar { margin: 8px 0 12px; align-items: center; }
+.rk-alias { display: inline-flex; align-items: center; gap: 4px; margin: 2px 6px 2px 0; padding: 2px 4px 2px 10px; border-radius: 999px; background: #f5f5f7; }
+.rk-alias form { margin: 0; }
+.rk-alias button { border: 0; background: none; color: #86868b; cursor: pointer; font-size: 15px; line-height: 1; padding: 0 4px; }
+.rk-alias button:hover { color: #d70015; }
+.rk .sf-head__actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start; }
+
+/* Mẫu kết quả */
+.rk-tpl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+.rk-pair { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+.rk-in--short { max-width: 110px; }
+.rk-sigs { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+.rk-sig { margin: 0; width: 210px; padding: 10px; border: 1px solid #e5e5ea; border-radius: 12px; background: #fff; display: flex; flex-direction: column; gap: 6px; }
+.rk-sig img { width: 100%; height: 90px; object-fit: contain; background: #fafafa; border-radius: 8px; }
+.rk-sig figcaption { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; font-size: 12px; }
+.rk-sig figcaption form { margin: 0; }
+.rk-sig figcaption button { border: 0; background: none; color: #86868b; cursor: pointer; font-size: 16px; line-height: 1; }
+.rk-sig figcaption button:hover { color: #d70015; }
+.rk-sig--add { justify-content: center; border-style: dashed; }
+.rk-sig--add input[type=file] { font-size: 12px; }
+.rk-tpl { border: 1px solid #e5e5ea; border-radius: 12px; background: #fff; margin-bottom: 8px; padding: 10px 14px; }
+.rk-tpl summary { cursor: pointer; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.rk-tpl__list { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 13px; }
+.rk-tpl__list td { padding: 5px 6px; border-top: 1px solid #f0f0f2; vertical-align: top; }
+.rk-tpl__list td:nth-child(2) { white-space: nowrap; color: #6e6e73; }
+.rk-tpl__list td:nth-child(3) { white-space: nowrap; text-align: right; }
+
+/* Mẫu kết quả: tiêu đề thư mục (_gốc, BS NHÂN…) + nút Chốt file mẫu BS */
+.rk-tpl__list th { padding: 12px 6px 4px; text-align: left; font-size: 12px; font-weight: 600; color: var(--rk-muted); letter-spacing: .02em; }
+.rk-chot { display: inline-flex; gap: 6px; align-items: center; margin: 0; }
+.rk-chot .sf-btn { padding: 3px 10px; font-size: 12px; }

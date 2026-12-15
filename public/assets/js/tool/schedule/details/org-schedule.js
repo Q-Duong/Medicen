@@ -362,6 +362,10 @@
                 setText(".event-order-id").text(data.order_id);
                 setText(".event-unit").text(data.unit_abbreviation);
                 setText(".event-cty-name").text(data.ord_cty_name);
+                // Lưu trữ kết quả: so với lần chụp trước của cùng đơn vị + công ty
+                if (typeof url_results_compare !== "undefined") {
+                    mb.find(".event-compare").attr("href", url_results_compare.replace("__ID__", data.order_id));
+                }
                 setText(".event-address").text(data.customer_address);
                 setText(".event-other-address").text(data.customer_note);
                 setText(".event-select").text(data.ord_select);
@@ -452,7 +456,6 @@
                 var doctorMap = {
                     Nhân: ".doctor-N",
                     Trung: ".doctor-T",
-                    Giang: ".doctor-G",
                     Ân: ".doctor-A",
                 };
                 var docSelector =

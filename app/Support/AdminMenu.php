@@ -79,6 +79,9 @@ class AdminMenu
             ($admin || in_array($name, ['Sale', 'SubAdmin', 'Technician'], true) || in_array($dept, array_merge(config('schedule.user_departments', []), ['ky_thuat']), true)) ? $item('Lịch xe KTV', 'fas fa-calendar-check', 'schedules.technicians.index', [], 'schedules.technicians.*', 'Lịch chụp, nhập số ca, tổng hợp số ca tháng') : null,
             // Lịch Kết quả: cùng điều kiện với middleware schedules.role.results (tài khoản Admin, Office)
             in_array($name, ['Admin', 'Office'], true) ? $item('Lịch Kết quả', 'fas fa-file-medical', 'schedules.results.index', [], null, 'Cập nhật số ca, kết quả, file trả khách') : null,
+            $can('result_archive') ? $item('Lưu trữ kết quả', 'fas fa-archive', 'results-archive.index', [], 'results-archive.*', 'Bảng tổng các năm, so sánh kết quả cũ') : null,
+            $can('result_archive') ? $item('Biên bản bàn giao', 'fas fa-file-signature', 'results-handover.index', [], 'results-handover.*', 'Thống kê X-quang tháng gửi đơn vị') : null,
+            $can('result_archive') ? $item('Mẫu kết quả', 'fas fa-file-word', 'results-templates.index', [], 'results-templates.*', 'Mẫu phiếu, bảng tổng, chữ ký bác sĩ') : null,
         ])];
 
         // Kế toán

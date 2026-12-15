@@ -449,6 +449,37 @@ Route::prefix('admin')->middleware(['auth'])->group(function () {
         Route::post('tai-anh', 'upload')->name('upload');
         Route::post('tai-video', 'uploadVideo')->name('upload_video');
     });
+    // Lưu trữ kết quả X-quang (bộ phận Kết quả): Đơn vị → Công ty → Đợt, so sánh với lần chụp trước
+    Route::prefix('mau-ket-qua')->name('results-templates.')->middleware('access:result_archive')->controller(\App\Http\Controllers\ResultTemplateController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('file', 'file')->name('file');
+            Route::post('tai-len', 'upload')->name('upload')->middleware('throttle:30,1');
+            Route::post('chu-ky', 'uploadSignature')->name('signature')->middleware('throttle:30,1');
+            Route::post('chu-ky/xoa', 'deleteSignature')->name('signature.delete');
+            Route::post('bac-si', 'saveDoctors')->name('doctors');
+            Route::post('chot', 'approve')->name('approve');
+        });
+        Route::prefix('ban-giao-ket-qua')->name('results-handover.')->middleware('access:result_archive')->controller(\App\Http\Controllers\ResultHandoverController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store')->middleware('throttle:30,1');
+            Route::get('tai/{unit}/{month}', 'download')->name('download')->whereNumber('unit');
+            Route::delete('{handover}', 'destroy')->name('destroy')->whereNumber('handover');
+        });
+        Route::prefix('luu-tru-ket-qua')->name('results-archive.')->middleware('access:result_archive')->controller(\App\Http\Controllers\ResultArchiveController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('cong-ty/{company}', 'company')->name('company')->whereNumber('company');
+        Route::get('dot/{batch}', 'batch')->name('batch')->whereNumber('batch');
+        Route::get('dot/{batch}/xuat-excel', 'export')->name('export')->whereNumber('batch');
+        Route::get('dot/{batch}/tao-file', 'generate')->name('generate')->whereNumber('batch')->middleware('throttle:30,1');
+        Route::get('don/{order}', 'order')->name('order')->whereNumber('order');
+        Route::get('gop-cong-ty', 'merges')->name('merges');
+        Route::post('gop-cong-ty', 'merge')->name('merge');
+        Route::post('gop-cong-ty/khac-nhau', 'ignore')->name('ignore');
+        Route::post('cong-ty/{company}/tach', 'unmerge')->name('unmerge')->whereNumber('company');
+        Route::post('don/{order}/ket-qua-bac-si', 'upload')->name('upload')->whereNumber('order')->middleware('throttle:30,1');
+        Route::post('dot/{batch}/ai-tach', 'aiSplit')->name('ai-split')->whereNumber('batch')->middleware('throttle:10,1');
+        Route::post('nguoi/{person}/tach', 'aiSplitEdit')->name('ai-split-edit')->whereNumber('person');
+    });
     // Hợp đồng khách hàng (Hành chính, Sales quản lý): AI đọc file, giá theo hợp đồng, đối chiếu đơn
     Route::prefix('hop-dong-khach-hang')->name('contracts.')->middleware('access:customer_contracts')->controller(\App\Http\Controllers\CustomerContractController::class)->group(function () {
         Route::get('/', 'index')->name('index');

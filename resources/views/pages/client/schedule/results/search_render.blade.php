@@ -945,6 +945,11 @@
                     <span class="event-noteKtv"></span>
                 </p>
                 <p class="schedule-line"></p>
+                <a class="event-compare rk-work-btn" href="javascript:;" target="_blank" rel="noopener">
+                    <i class="fas fa-file-medical"></i>
+                    <span><b>Làm kết quả X-quang</b><small>Tải KQ bác sĩ · So sánh lần chụp trước · Tạo phiếu &amp; bảng tổng</small></span>
+                    <i class="fas fa-external-link-alt rk-work-btn__go"></i>
+                </a>
                 <form onsubmit="required()" method="post">
                     @csrf
                     <div class="form-dropdown">
@@ -952,7 +957,6 @@
                             <option class="doctor-empty" value="Không">Không</option>
                             <option class="doctor-N" value="Nhân">Võ Nguyễn Thành Nhân</option>
                             <option class="doctor-T" value="Trung">Hồ Chí Trung</option>
-                            <option class="doctor-G" value="Giang">Nguyễn Thanh Giang</option>
                             <option class="doctor-A" value="Ân">Võ Duy Ân</option>
                         </select>
                         <span class="form-dropdown-chevron" aria-hidden="true"><i

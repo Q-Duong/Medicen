@@ -33,6 +33,7 @@
     var url_update_details = "{{ route('schedules.results.update') }}";
     var url_search_suggest = "{{ route('schedules.results.suggest') }}";
     var url_schedule_search = "{{ route('schedules.results.search') }}";
+    var url_results_compare = "{{ route('results-archive.order', ['order' => '__ID__']) }}";
     var url_file_process = "{{ route('file.process') }}";
     var url_file_revert = "{{ route('file.revert') }}";
     var url_file_delete_total = "{{ route('file.delete_file_total') }}";

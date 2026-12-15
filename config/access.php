@@ -76,6 +76,12 @@ return [
         'roles' => [3],
     ],
 
+    // Lưu trữ kết quả X-quang (bảng tổng các năm, so sánh kết quả cũ) — dữ liệu sức khỏe: chỉ bộ phận Kết quả + Admin
+    'result_archive' => [
+        'departments' => ['ket_qua'],
+        'names' => ['Office'],
+    ],
+
     // Hợp đồng khách hàng (Hành chính): Sales và Kế toán tải lên / sửa; SubAdmin chỉ xem (subadmin_routes)
     'customer_contracts' => [
         'departments' => ['sales', 'ke_toan'],

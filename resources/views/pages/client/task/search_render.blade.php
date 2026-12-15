@@ -691,7 +691,6 @@
                                 <option class="doctor-empty" value="Không">Không</option>
                                 <option class="doctor-N" value="Nhân">Võ Nguyễn Thành Nhân</option>
                                 <option class="doctor-T" value="Trung">Hồ Chí Trung</option>
-                                <option class="doctor-G" value="Giang">Nguyễn Thanh Giang</option>
                             </select>
                         </p>
                     </div>

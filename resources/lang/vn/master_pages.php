@@ -25,6 +25,8 @@ return [
         'connectWithUs' => 'Kết nối với chúng tôi',
         'copy' => 'Bản quyền © Medicen. 2026 Bảo lưu mọi quyền.',
         'ctyName' => 'CÔNG TY TNHH ĐẦU TƯ TRANG THIẾT BỊ Y TẾ NAM KHÁNH LINH',
+        'memberLabel' => 'Công ty thành viên:',
+        'memberCompany' => 'AI Healthcare (AIH) - Công ty TNHH Y Khoa AI',
         'businessLicense' => 'Giấy phép số: 0307659096 Do sở Kế Hoạch & Đầu Tư TP. HCM cấp lần đầu ngày 21 tháng 03 năm 2009',
     ],
 
