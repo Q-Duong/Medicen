@@ -72,6 +72,31 @@ class MisaImporter
         return $this->report;
     }
 
+    /**
+     * Chỉ xem file là sổ gì (không ghi DB) — Trợ lý Kế toán dùng để báo trước khi bấm Nhập.
+     * @return array<int, array{sheet:string, book:string, from:?string, to:?string, rows:int}>  rỗng = không phải sổ MISA
+     */
+    public function sniff(string $path): array
+    {
+        $reader = IOFactory::createReaderForFile($path);
+        $reader->setReadDataOnly(true);
+        $book = $reader->load($path);
+        $out = [];
+        $filePeriod = [null, null];
+        foreach ($book->getWorksheetIterator() as $sheet) {
+            $rows = $sheet->toArray(null, true, false, false);
+            $p = $this->period($rows);
+            $filePeriod = $filePeriod[0] ? $filePeriod : $p;
+            if ($kind = $this->detect($sheet->getTitle(), $rows)) {
+                $out[] = ['sheet' => $sheet->getTitle(), 'book' => $kind, 'from' => $p[0] ?: $filePeriod[0], 'to' => $p[1] ?: $filePeriod[1],
+                    'rows' => count(array_filter($rows, fn ($r) => count(array_filter($r, fn ($c) => $c !== null && $c !== '')) >= 3))];
+            }
+        }
+        $book->disconnectWorksheets();
+
+        return $out;
+    }
+
     // ------------------------------------------------------------------
     // Nhận loại sổ
     // ------------------------------------------------------------------

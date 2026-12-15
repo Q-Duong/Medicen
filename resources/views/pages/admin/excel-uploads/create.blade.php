@@ -3,6 +3,9 @@
 @push('css')
     <link rel="stylesheet" href="{{ versionResource('assets/css/built/excel-uploads.css') }}" type="text/css" as="style" />
 @endpush
+@push('js')
+    <script src="{{ versionResource('assets/js/tool/assistant-file-handoff.js') }}" data-raw-url="{{ route('assistant.files.raw', '__ID__') }}" data-used-url="{{ route('assistant.files.used', '__ID__') }}" defer></script>
+@endpush
 @section('admin_content')
 <a class="back" href="{{ route('excel-uploads.index') }}">@include('pages.admin.excel-uploads._icon', ['name' => 'back']) Danh sách file</a>
 

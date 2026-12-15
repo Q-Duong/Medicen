@@ -135,4 +135,5 @@
 @push('js')
     @include('pages.admin.partials.dialog')
     <script src="{{ versionResource('assets/js/tool/assistant/assistant.js') }}" defer></script>
+    <script src="{{ versionResource('assets/js/tool/assistant/assistant-files.js') }}" defer></script>
 @endpush

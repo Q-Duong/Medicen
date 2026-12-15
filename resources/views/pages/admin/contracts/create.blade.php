@@ -6,6 +6,7 @@
 @endpush
 @push('js')
     <script src="{{ versionResource('assets/js/tool/contracts.js') }}" defer></script>
+    <script src="{{ versionResource('assets/js/tool/assistant-file-handoff.js') }}" data-raw-url="{{ route('assistant.files.raw', '__ID__') }}" data-used-url="{{ route('assistant.files.used', '__ID__') }}" defer></script>
 @endpush
 @section('admin_content')
     <div class="sf hd">

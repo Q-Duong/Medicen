@@ -16,14 +16,20 @@ return [
 
     'model' => env('CLAUDE_MODEL', 'claude-opus-5-5'),
 
+    // Mức suy nghĩ của trợ lý phòng (low / medium / high / xhigh / max). Cao hơn = kỹ hơn, tốn token hơn. Có thể đặt riêng 'effort' trong từng phòng.
+    'effort' => env('CLAUDE_EFFORT', 'high'),
+
+    // Trợ lý Kế toán nhận loại file thả vào khung chat (chỉ xếp loại, model rẻ)
+    'file_router_model' => env('FILE_ROUTER_MODEL', 'claude-haiku-5-5'),
+
     // Model rẻ hơn cho việc quét chat tìm chỗ trợ lý chưa làm được (Trợ lý học việc, 18:30 mỗi ngày)
     'gap_model' => env('CLAUDE_GAP_MODEL', 'claude-sonnet-5-5'),
 
     // File lưu ID các tài nguyên đã tạo trên Claude
     'registry_path' => storage_path('app/claude/agents.json'),
 
-    // Thời gian tối đa (giây) chờ agent trả lời một câu hỏi
-    'reply_timeout' => (int) env('CLAUDE_REPLY_TIMEOUT', 240),
+    // Thời gian tối đa (giây) chờ agent trả lời một câu hỏi (câu phân tích nhiều bước cần 5–7 phút; khung chat chờ thêm 2 phút)
+    'reply_timeout' => (int) env('CLAUDE_REPLY_TIMEOUT', 420),
 
     // Cuộc trò chuyện từ bấy nhiêu tin nhắn / ký tự trở lên: khung chat nhắc "mở cuộc trò chuyện mới khi đổi chủ đề" (tiết kiệm token)
     'long_conversation_messages' => (int) env('CLAUDE_LONG_CONVERSATION_MESSAGES', 20),

@@ -61,4 +61,5 @@
         </section>
     </div>
     <script src="{{ versionResource('assets/js/tool/assistant-widget.js') }}" defer></script>
+    <script src="{{ versionResource('assets/js/tool/assistant/assistant-files.js') }}" defer></script>
 @endif

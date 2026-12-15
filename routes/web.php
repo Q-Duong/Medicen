@@ -239,7 +239,16 @@ Route::prefix('admin')->middleware(['auth'])->group(function () {
         Route::get('{department}/conversations/{conversation}', [AssistantController::class, 'messages'])->name('messages')->whereNumber('conversation');
         Route::patch('{department}/conversations/{conversation}', [AssistantController::class, 'rename'])->name('rename')->whereNumber('conversation');
         Route::delete('{department}/conversations/{conversation}', [AssistantController::class, 'destroy'])->name('destroy')->whereNumber('conversation');
+        // Thả file vào khung chat (Trợ lý Kế toán): nhận loại → Nhập vào đúng trang
+        Route::post('{department}/tep', [\App\Http\Controllers\AssistantFileController::class, 'upload'])->name('files.upload')->middleware('throttle:10,1');
+        Route::post('{department}/tep/{file}/loai', [\App\Http\Controllers\AssistantFileController::class, 'setKind'])->name('files.kind')->whereNumber('file');
+        Route::post('{department}/tep/{file}/nhap', [\App\Http\Controllers\AssistantFileController::class, 'import'])->name('files.import')->whereNumber('file');
+        Route::post('{department}/tep/{file}/bo', [\App\Http\Controllers\AssistantFileController::class, 'discard'])->name('files.discard')->whereNumber('file');
+        Route::post('{department}/tep/nhat-ky', [\App\Http\Controllers\AssistantFileController::class, 'logChats'])->name('files.log')->middleware('throttle:10,1');
     });
+    // Trang đích (Công nợ / Hợp đồng / Tài liệu) tải file đã thả vào chat để tự đọc
+    Route::get('tro-ly/tep/{file}', [\App\Http\Controllers\AssistantFileController::class, 'raw'])->name('assistant.files.raw')->whereNumber('file');
+    Route::post('tro-ly/tep/{file}/da-doc', [\App\Http\Controllers\AssistantFileController::class, 'used'])->name('assistant.files.used')->whereNumber('file');
 
     //Xếp lịch xe: phòng Điều phối xếp lịch (config schedule.user_departments) và Admin
     Route::prefix('xep-lich')->name('dispatch.')->middleware('department:' . implode(',', config('schedule.user_departments', [])))->group(function () {

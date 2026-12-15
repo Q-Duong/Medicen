@@ -42,6 +42,26 @@ class DataQueryTool
         'users' => 'Nhân viên (chỉ id, name, department)',
     ];
 
+    /** Phòng Sales chỉ đọc đơn hàng / khách / hợp đồng / công nợ đơn — không đọc sổ MISA, lương, ngân sách, CT, sổ chú Lộc */
+    public const SALES_TABLES = ['orders', 'order_details', 'accountants', 'units', 'status', 'order_groups', 'customer_contracts',
+        'unit_credit_limits', 'unit_collectors', 'price_approvals', 'users'];
+
+    /** Bảng được đọc trong lần gọi này (null = tất cả TABLES) */
+    private ?array $only = null;
+
+    /** Giới hạn bảng theo phòng (vd SALES_TABLES) */
+    public function limitTo(?array $tables): static
+    {
+        $this->only = $tables;
+
+        return $this;
+    }
+
+    private static function tablesFor(?array $only): array
+    {
+        return $only ? array_intersect_key(self::TABLES, array_flip($only)) : self::TABLES;
+    }
+
     /** Cột không được đọc (thông tin cá nhân, file danh sách bệnh nhân, mật khẩu…) */
     private const BLOCKED = '/(email|phone|sdt|cccd|cmnd|password|token|remember|file|path|address_detail|birth|ngay_sinh)/i';
 
@@ -50,9 +70,9 @@ class DataQueryTool
 
     private const MAX_ROWS = 200;
 
-    public static function definition(): array
+    public static function definition(?array $only = null): array
     {
-        $tables = collect(self::TABLES)->map(fn ($d, $t) => "- {$t}: {$d}")->implode("\n");
+        $tables = collect(self::tablesFor($only))->map(fn ($d, $t) => "- {$t}: {$d}")->implode("\n");
 
         return [
             'name' => 'truy_van_du_lieu',
@@ -76,9 +96,10 @@ class DataQueryTool
     public function call(array $input): array
     {
         if (($input['hanh_dong'] ?? '') === 'xem_bang') {
-            $want = array_values(array_intersect((array) ($input['bang'] ?? array_keys(self::TABLES)), array_keys(self::TABLES)));
+            $all = array_keys(self::tablesFor($this->only));
+            $want = array_values(array_intersect((array) ($input['bang'] ?? $all), $all));
 
-            return ['bang' => collect($want ?: array_keys(self::TABLES))->mapWithKeys(fn ($t) => [$t => $this->columns($t)])->all()];
+            return ['bang' => collect($want ?: $all)->mapWithKeys(fn ($t) => [$t => $this->columns($t)])->all()];
         }
 
         $sql = trim((string) ($input['sql'] ?? ''));
@@ -175,8 +196,8 @@ class DataQueryTool
             if (in_array($t, $ctes, true)) {
                 continue;
             }
-            if (!isset(self::TABLES[$t])) {
-                return 'Không được đọc bảng "' . $t . '". Bảng được đọc: ' . implode(', ', array_keys(self::TABLES)) . '.';
+            if (!isset(self::tablesFor($this->only)[$t])) {
+                return 'Không được đọc bảng "' . $t . '". Bảng được đọc: ' . implode(', ', array_keys(self::tablesFor($this->only))) . '.';
             }
         }
         // Cột bị chặn: mọi từ trùng tên cột nhạy cảm của các bảng được đọc

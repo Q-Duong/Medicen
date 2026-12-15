@@ -55,7 +55,7 @@ class DepartmentAgentRunner
     {
         /** @var DepartmentTools $tools */
         $tools = app(config("claude.departments.{$department}.tools"));
-        $deadline = microtime(true) + config('claude.reply_timeout', 240);
+        $deadline = microtime(true) + config('claude.reply_timeout', 420);
 
         // Mở stream TRƯỚC khi gửi tin nhắn để không lỡ event nào
         $stream = $this->client->beta->sessions->events->streamStream(
@@ -177,7 +177,7 @@ class DepartmentAgentRunner
         $tools = app(config("claude.departments.{$department}.tools"));
 
         // Chốt chặn: quá giờ 60 giây mà lần poll nào cũng lỗi (không tới được bước kiểm tra cuối) thì dừng hẳn
-        if (time() - $state['started_at'] > config('claude.reply_timeout', 240) + 60) {
+        if (time() - $state['started_at'] > config('claude.reply_timeout', 420) + 60) {
             return $this->timeout($sessionId, $state, []);
         }
 
@@ -271,7 +271,7 @@ class DepartmentAgentRunner
             }
         }
 
-        if (time() - $state['started_at'] > config('claude.reply_timeout', 240)) {
+        if (time() - $state['started_at'] > config('claude.reply_timeout', 420)) {
             return $done($this->timeout($sessionId, $state, $replyParts));
         }
 

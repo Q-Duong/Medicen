@@ -36,6 +36,7 @@ return [
         'doc_hop_dong' => 'Đọc hợp đồng',
         'doc_chung_tu' => 'Đọc chứng từ',
         'doc_bang_ke' => 'Đọc bảng kê thanh toán',
+        'nhan_loai_tep' => 'Trợ lý nhận loại file',
         'xep_lich' => 'Gợi ý xếp lịch',
         'nhat_ky_sales' => 'Nhật ký trao đổi khách (tóm tắt)',
         'doc_anh_chat' => 'Đọc ảnh chụp chat khách',

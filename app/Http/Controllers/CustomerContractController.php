@@ -131,6 +131,7 @@ class CustomerContractController extends Controller
             [$data['file_path'], $data['file_name']] = $this->storeUpload($request);
         }
         $c = CustomerContract::create($data + ['created_by' => Auth::id(), 'updated_by' => Auth::id()]);
+        \App\Models\AssistantFile::consume($request->input('assistant_file'), 'Hành chính → Hợp đồng');
         $closed = $request->boolean('close_previous') ? $this->closePrevious($prev, $c) : '';
 
         return response()->json(['ok' => true, 'id' => $c->id, 'url' => route('contracts.edit', $c->id),

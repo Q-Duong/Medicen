@@ -60,7 +60,7 @@ class FinanceCfoReport extends Command
         }
 
         // Báo cáo dài, gọi nhiều tool: cho thời gian chờ dài hơn khung chat
-        config(['claude.reply_timeout' => max(600, (int) config('claude.reply_timeout', 240))]);
+        config(['claude.reply_timeout' => max(600, (int) config('claude.reply_timeout', 420))]);
         $mode = config('claude.departments.' . self::DEPARTMENT . '.modes.cfo');
         $modeNote = $mode ? "{$mode['label']}. {$mode['instruction']}" : null;
 

@@ -41,6 +41,8 @@ class Kernel extends ConsoleKernel
         $schedule->command('ai:cost-sync')->dailyAt('06:40')->withoutOverlapping(20);
         // Lỗi hệ thống: email tổng hợp lỗi trong log từ lần gửi trước (không có lỗi thì không gửi)
         $schedule->command('logs:digest')->dailyAt('07:20')->withoutOverlapping(10);
+        // File gửi qua Trợ lý Kế toán: quá 7 ngày chưa lưu vào trang nào thì xóa
+        $schedule->command('assistant:clean-files')->dailyAt('03:30');
         $schedule->command('tax:daily')->dailyAt(config('tax.daily_at', '07:00'))->withoutOverlapping(60);
     }
 

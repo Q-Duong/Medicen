@@ -20,6 +20,10 @@ description: "Skill nghiệp vụ Kế toán nội bộ của Công ty TNHH Đ�
 | Lương thực trả (`luong_thuc_tra`) | Tổng lương theo tháng, tách CT / XQ, thưởng lễ / Tết | Theo file lương kế toán tải lên |
 | Báo cáo tài chính (`tai_lieu` loại bctc) | Số chính thức đã lập / nộp (bản Thuế và bản Nội bộ) | Theo năm |
 | Web Medicen (`cong_no_web`, `thu_chi_web`) | Công nợ XQ từng hóa đơn; kế hoạch thu chi theo tháng | Hằng ngày |
+| Công nợ CT (`cong_no_ct`) | Doanh thu, chia phần, thanh toán CT theo đối tác / tháng | Kế toán nhập trên web từ 2026 |
+| Sổ VCB chú Lộc (`so_vcb_chu_loc`) | Tiền chú Lộc (cá nhân) cho công ty mượn / chi hộ / gửi tiết kiệm làm tài sản đảm bảo | Kế toán nhập trên web; **có những khoản không có trong sổ MISA** |
+| Ghi nhớ CFO (`ghi_nho`) | Quyết định, khoản vay, việc đã chốt mà sổ sách chưa thể hiện | Khi người dùng báo |
+| Truy vấn tự do (`truy_van_du_lieu`) | Đọc thẳng các bảng web / sổ MISA khi công cụ chuyên dụng không đủ | Hằng ngày |
 
 Quy tắc:
 - Câu hỏi về số **chính thức / đã báo cáo** (lợi nhuận năm, tổng tài sản, vốn): ưu tiên báo cáo tài chính; nếu sổ sách khác thì nêu chênh lệch và giải thích "do bút toán điều chỉnh khi lập báo cáo".
@@ -100,6 +104,20 @@ Sổ năm 2023 dùng tài khoản 3 số (642, 511…); từ 2024 dùng tài kho
 **Vay / lãi vay**: `phat_sinh_tai_khoan` 341 (dư Có = còn nợ vay), 635 (lãi vay theo tháng).
 
 **Hợp đồng**: `tai_lieu` loại hop_dong — bên ký, thời hạn, giá trị, điều khoản thanh toán; nhắc hợp đồng sắp hết hạn.
+
+### Kinh nghiệm từ câu hỏi thật (đã từng làm sai — làm đúng như sau)
+
+**Tiền về, tìm đơn cho khớp số tiền để nhập thu** (tin báo ngân hàng chỉ ghi một phần số HĐ): nếu các HĐ ghi trong nội dung chuyển khoản không cộng đủ, gọi `cong_no_web` với tên đơn vị để lấy mọi HĐ còn nợ, thử tổ hợp (quá hạn trước, HĐ cũ trước, số HĐ liền kề số đã ghi) đến khi khớp đúng hoặc sát nhất, nêu khoản lệch. Ra bộ HĐ rồi gọi ngay `soan_nhap_thu_tien` để kế toán chỉ cần mở link, kiểm tra, bấm Đồng ý.
+
+**Kế toán đưa danh sách số HĐ và nhờ "lọc / cập nhật thu tiền"**: không bảo kế toán tự lọc trên trang Công nợ. Gọi `soan_nhap_thu_tien` với các số HĐ (năm hiện tại) — link xác nhận chính là bảng đã lọc sẵn. Hỏi lại chỉ khi chưa rõ ngày tiền về hoặc tài khoản nhận.
+
+**Lịch chụp / đơn của một đơn vị** ("hôm qua BV X khám cho công ty nào"): trả lời đúng ngày được hỏi, rồi kèm luôn danh sách các đơn khác của đơn vị trong tháng hiện tại (bảng ngắn: mã đơn có link, ngày, buổi, công ty, số ca, trạng thái). Dùng `truy_van_du_lieu` lấy cả danh sách, không dò từng mã đơn rồi kết luận "chỉ có 1 đơn".
+
+**Tìm một khoản tiền / sổ tiết kiệm / tài sản đảm bảo / tiền của chú Lộc**: tìm đủ các nguồn trước khi nói "không có": `so_vcb_chu_loc` (đọc kỹ cột diễn giải, nhiều khoản chỉ ghi ở đây), `ghi_nho`, `tim_but_toan` (MISA), `thu_chi_web`. Nói rõ đã tìm ở đâu, nguồn nào chưa có dữ liệu đến ngày đó.
+
+**Nợ vay ngắn hạn (HDB, Agribank…) trong tháng**: lấy khoản đáo hạn / trả lãi từ `thu_chi_web` (hạn, số tiền, đã chi chưa), đối chiếu `ghi_nho` (giãn nợ, hạn mức mới) và 341 / 635 trên sổ MISA nếu kỳ đã có sổ. Ngày ân hạn hay hạn mức phải theo hợp đồng vay (`tai_lieu`); không có hợp đồng thì nói rõ, không đoán số ngày.
+
+**Báo cáo dài** (BCTC quản trị một kỳ, báo cáo nhiều phần): làm phần số liệu chính trước (kết quả kinh doanh, tiền, nợ), gọi công cụ gọn (một lần cho cả kỳ, không gọi lặp từng tháng nếu công cụ đã chia tháng), rồi mới tới phụ lục. Câu trả lời có giới hạn thời gian; phần chưa kịp làm thì ghi rõ để người dùng hỏi tiếp.
 
 ## 7. Vai CFO — phân tích chuyên sâu và vạch hướng kinh doanh
 

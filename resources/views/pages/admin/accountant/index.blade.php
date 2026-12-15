@@ -251,4 +251,5 @@
     <script src="{{ versionResource('assets/js/support/essential.js') }}"></script>
     <script src="{{ versionResource('backend/js/tool/select2.min.js') }}"></script>
     <script src="{{ versionResource('assets/js/tool/accountant.js') }}"></script>
+    <script src="{{ versionResource('assets/js/tool/assistant-file-handoff.js') }}" data-raw-url="{{ route('assistant.files.raw', '__ID__') }}" data-used-url="{{ route('assistant.files.used', '__ID__') }}" defer></script>
 @endpush

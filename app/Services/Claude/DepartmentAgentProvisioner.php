@@ -155,7 +155,11 @@ class DepartmentAgentProvisioner
         $fields = [
             'name' => $config['name'],
             'description' => $config['description'] ?? null,
-            'model' => config('claude.model'),
+            // Mức suy nghĩ: Opus 5.5 mặc định medium; trợ lý phòng cần đối chiếu số liệu nên để high (đổi bằng CLAUDE_EFFORT / effort của phòng)
+            'model' => \Anthropic\Beta\Agents\BetaManagedAgentsModelConfigParams::with(
+                id: config('claude.model'),
+                effort: $config['effort'] ?? config('claude.effort', 'high'),
+            ),
             'system' => trim(File::get($config['system_prompt'])),
             'tools' => $toolList,
             'skills' => $skillParams,

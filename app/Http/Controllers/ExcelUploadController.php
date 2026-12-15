@@ -83,6 +83,8 @@ class ExcelUploadController extends Controller
             'nguoi_tao_id' => auth()->id(),
         ]);
 
+        \App\Models\AssistantFile::consume($request->input('assistant_file'), 'Đơn hàng → Tải Excel');
+
         return redirect()
             ->route('excel-uploads.index')
             ->with('success', 'Đã thêm file "'.$file->getClientOriginalName().'".');

@@ -113,6 +113,7 @@ class AccountingDataController extends Controller
         $data['file_path'] = $this->storeFile($request);
         DB::table('acc_documents')->insert($data + ['user_id' => Auth::id(), 'created_at' => now(), 'updated_at' => now()]);
         \App\Models\ActivityLog::record('du_lieu_ke_toan', 'tai_len', 'Thêm tài liệu "' . $data['title'] . '"' . ($data['file_path'] ? ' (có file)' : ''));
+        \App\Models\AssistantFile::consume($request->input('assistant_file'), 'Dữ liệu kế toán → Tài liệu');
 
         return redirect()->route('accounting.index', ['tab' => 'tai-lieu'])->with('success', 'Đã lưu tài liệu "' . $data['title'] . '".');
     }

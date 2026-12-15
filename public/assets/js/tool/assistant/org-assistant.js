@@ -713,7 +713,7 @@
                 continue;
             }
             if (data.done) return data;
-            if (Date.now() - started > 330000) throw new Error('Trợ lý trả lời quá lâu. Vui lòng tải lại trang để xem lại.');
+            if (Date.now() - started > 540000) throw new Error('Trợ lý trả lời quá lâu. Vui lòng tải lại trang để xem lại.');
         }
     }
 

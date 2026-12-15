@@ -277,6 +277,21 @@ class SalesTools implements DepartmentTools
             OrderLookupTool::definition(),
             CaseCountCheckTool::definition(),
             DebtAuditTool::definition(),
+            DataQueryTool::definition(DataQueryTool::SALES_TABLES),
+            [
+                'name' => 'nguoi_lien_he',
+                'description' => 'Người liên hệ phía khách của một đơn vị, lấy từ các đơn đã lên (họ tên người liên hệ ghi trên đơn, số đơn, lần gần nhất, công ty được chụp). '
+                    . 'Dùng khi hỏi "thông tin / SĐT chị X bên đơn vị Y", "ai là người liên hệ của Y". KHÔNG trả SĐT: đưa link đơn gần nhất để nhân viên mở xem SĐT trên web.',
+                'input_schema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'tu_khoa' => ['type' => 'string', 'description' => 'Tên / viết tắt đơn vị'],
+                        'ten' => ['type' => 'string', 'description' => 'Một phần tên người liên hệ (vd "Ngọc"); bỏ trống = tất cả'],
+                    ],
+                    'required' => ['tu_khoa'],
+                    'additionalProperties' => false,
+                ],
+            ],
         ];
     }
 
@@ -297,6 +312,8 @@ class SalesTools implements DepartmentTools
             'xem_don_hang' => app(OrderLookupTool::class)->call($input),
             'doi_chieu_so_ca' => app(CaseCountCheckTool::class)->call($input),
             'soat_lech_cong_no' => app(DebtAuditTool::class)->call($input),
+            'truy_van_du_lieu' => app(DataQueryTool::class)->limitTo(DataQueryTool::SALES_TABLES)->call($input),
+            'nguoi_lien_he' => $this->contacts($this->requireString($input, 'tu_khoa'), trim((string) ($input['ten'] ?? ''))),
             'xem_cong_no' => !empty($input['loc'])
                 ? app(\App\Services\Accountant\DebtList::class)->find((string) $input['loc'], (int) ($input['so_ngay'] ?? 7), trim((string) ($input['tu_khoa'] ?? '')) ?: null)
                 : $this->debts($this->requireString($input, 'tu_khoa')),
@@ -976,6 +993,44 @@ class SalesTools implements DepartmentTools
     // ------------------------------------------------------------------
     // Helpers
     // ------------------------------------------------------------------
+
+    /** Người liên hệ của đơn vị theo các đơn đã lên (không trả SĐT — nhân viên mở link đơn để xem) */
+    private function contacts(string $keyword, string $name): array
+    {
+        $units = $this->matchUnits($keyword, 5);
+        if ($units->isEmpty()) {
+            return ['tu_khoa' => $keyword, 'ket_qua' => 'Không tìm thấy đơn vị nào.'];
+        }
+
+        $rows = DB::table('orders as o')
+            ->join('customers as c', 'c.id', '=', 'o.customer_id')
+            ->join('order_details as d', 'd.id', '=', 'o.order_detail_id')
+            ->whereIn('o.unit_id', $units->pluck('id'))
+            ->when($name !== '', fn ($q) => $q->where('c.customer_name', 'like', '%' . str_replace(['%', '_'], ['\\%', '\\_'], $name) . '%'))
+            ->whereNotNull('c.customer_name')->where('c.customer_name', '!=', '')
+            ->orderByDesc('d.ord_start_day')
+            ->limit(400)
+            ->get(['o.id', 'o.unit_id', 'c.customer_name', 'd.ord_start_day', 'd.ord_cty_name']);
+
+        $names = $units->pluck('unit_abbreviation', 'id');
+        $list = $rows->groupBy(fn ($r) => $r->unit_id . '|' . mb_strtolower(trim(preg_replace('/\s+/u', ' ', $r->customer_name))))
+            ->map(fn ($g) => [
+                'don_vi' => $names[$g->first()->unit_id] ?? null,
+                'nguoi_lien_he' => trim($g->first()->customer_name),
+                'so_don' => $g->count(),
+                'lan_gan_nhat' => $g->first()->ord_start_day ? Carbon::parse($g->first()->ord_start_day)->format('d/m/Y') : null,
+                'cong_ty_gan_nhat' => $g->first()->ord_cty_name,
+                'xem_sdt' => route('order.edit', ['id' => $g->first()->id]),
+            ])
+            ->sortByDesc('so_don')->take(15)->values()->all();
+
+        return [
+            'don_vi' => $units->pluck('unit_abbreviation')->all(),
+            'nguoi_lien_he' => $list,
+            'ghi_chu' => $list ? 'SĐT không đưa qua trợ lý; mở link "xem_sdt" (đơn gần nhất của người đó) để xem SĐT trên web.'
+                : 'Các đơn của đơn vị này chưa ghi người liên hệ' . ($name !== '' ? " tên \"{$name}\"" : '') . '. Thử nhat_ky_sales hoặc hỏi Sales phụ trách.',
+        ];
+    }
 
     private function matchUnits(string $keyword, int $limit)
     {
