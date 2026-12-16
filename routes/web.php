@@ -406,6 +406,7 @@ Route::prefix('admin')->middleware(['auth'])->group(function () {
     });
     // Phân tích tài chính: tiền kẹt & tuổi nợ, lãi ước tính, dòng tiền 13 tuần
     Route::get('phan-tich-tai-chinh', [\App\Http\Controllers\FinanceController::class, 'index'])->name('finance.index')->middleware('access:debt_accountant');
+    Route::get('phan-tich-tai-chinh/loi-lo-khach/pdf', [\App\Http\Controllers\FinanceController::class, 'customerProfitPdf'])->name('finance.profit.pdf')->middleware('access:debt_accountant');
     Route::post('phan-tich-tai-chinh/han-muc', [\App\Http\Controllers\FinanceController::class, 'saveCredit'])->name('finance.credit.save')->middleware('access:debt_accountant');
     Route::post('phan-tich-tai-chinh/ke-hoach', [\App\Http\Controllers\FinanceController::class, 'saveBudget'])->name('finance.budget.save')->middleware('access:debt_accountant');
     Route::post('phan-tich-tai-chinh/thu-no/giao', [\App\Http\Controllers\FinanceController::class, 'assignCollector'])->name('finance.collect.assign')->middleware('access:debt_accountant');

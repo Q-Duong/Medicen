@@ -22,7 +22,7 @@ return [
         'reports.index', 'reports.export_pdf',
         // Toàn bộ mục Kế toán, chỉ xem (các route lưu / sửa / xóa không có trong danh sách nên bị chặn):
         // Phân tích tài chính, Công nợ kế toán, Công nợ CT, Sổ VCB chú Lộc, Dữ liệu kế toán
-        'finance.index',
+        'finance.index', 'finance.profit.pdf', // + tải PDF Lời lỗ theo khách
         'director.index', // Tổng quan điều hành
         'finance.notes.*', // Ghi nhớ CFO: giám đốc được thêm / sửa / xóa
         'news_admin.*', // Tin tức website: giám đốc được viết / đăng / sửa / xóa bài

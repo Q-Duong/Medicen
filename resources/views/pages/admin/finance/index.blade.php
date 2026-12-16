@@ -43,7 +43,7 @@
         <nav class="bk-tabs">
             @foreach ($tabs as $k => $label)
                 <a href="{{ route('finance.index', ['tab' => $k]) }}" class="{{ $tab === $k ? 'is-active' : '' }}">
-                    <i class="fas {{ ['tien-ket' => 'fa-hourglass-half', 'thu-no' => 'fa-phone-volume', 'han-muc' => 'fa-shield-alt', 'duyet-gia' => 'fa-tags', 'lai-uoc-tinh' => 'fa-coins', 'dong-tien' => 'fa-water', 'ke-hoach' => 'fa-bullseye', 'quan-tri' => 'fa-file-invoice', 'ghi-nho' => 'fa-sticky-note'][$k] ?? 'fa-circle' }}"></i>{{ $label }}
+                    <i class="fas {{ ['tien-ket' => 'fa-hourglass-half', 'thu-no' => 'fa-phone-volume', 'han-muc' => 'fa-shield-alt', 'duyet-gia' => 'fa-tags', 'lai-uoc-tinh' => 'fa-coins', 'loi-lo-khach' => 'fa-balance-scale-right', 'dong-tien' => 'fa-water', 'ke-hoach' => 'fa-bullseye', 'quan-tri' => 'fa-file-invoice', 'ghi-nho' => 'fa-sticky-note'][$k] ?? 'fa-circle' }}"></i>{{ $label }}
                 </a>
             @endforeach
         </nav>
@@ -557,6 +557,10 @@
         @endif
 
         {{-- ============================== LÃI ƯỚC TÍNH ============================== --}}
+        @if ($tab === 'loi-lo-khach')
+            @include('pages.admin.finance._customer_profit')
+        @endif
+
         @if ($tab === 'lai-uoc-tinh')
             @php $t = $a['tong']; @endphp
             <form method="get" class="rp-card fn-filter">

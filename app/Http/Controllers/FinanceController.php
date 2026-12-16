@@ -22,7 +22,7 @@ use Illuminate\Http\Request;
  */
 class FinanceController extends Controller
 {
-    public const TABS = ['tien-ket' => 'Tiền kẹt & tuổi nợ', 'thu-no' => 'Thu nợ', 'han-muc' => 'Hạn mức tín dụng', 'lai-uoc-tinh' => 'Lãi ước tính', 'duyet-gia' => 'Duyệt giá', 'dong-tien' => 'Dòng tiền 13 tuần', 'ke-hoach' => 'Kế hoạch năm',
+    public const TABS = ['tien-ket' => 'Tiền kẹt & tuổi nợ', 'thu-no' => 'Thu nợ', 'han-muc' => 'Hạn mức tín dụng', 'lai-uoc-tinh' => 'Lãi ước tính', 'loi-lo-khach' => 'Lời lỗ theo khách', 'duyet-gia' => 'Duyệt giá', 'dong-tien' => 'Dòng tiền 13 tuần', 'ke-hoach' => 'Kế hoạch năm',
         'quan-tri' => 'Báo cáo quản trị', 'ghi-nho' => 'Ghi nhớ CFO'];
 
     /** Sửa hạn mức / kế hoạch: Admin (trừ SubAdmin) và Kế toán */
@@ -86,6 +86,10 @@ class FinanceController extends Controller
             // "Gợi ý từ năm trước": điền sẵn vào ô nhập (chưa lưu) để xem lại rồi bấm Lưu
             $data['suggestPct'] = $request->has('goi_y') ? (float) $request->query('goi_y') : null;
             $data['grid'] = $data['suggestPct'] !== null ? $budget->suggest($year, $data['suggestPct']) : array_map(fn ($l) => $l['plan'], $data['cmp']['lines']);
+        } elseif ($tab === 'loi-lo-khach') {
+            [$from, $to] = $this->profitRange($request);
+            $data += ['from' => $from, 'to' => $to, 'cp' => app(\App\Services\Accounting\CustomerProfitability::class)->analyze($from, $to, $request->boolean('tinh_lai')),
+                'nhomLoc' => in_array($request->query('nhom'), ['A', 'B', 'C', 'D', 'E', 'F'], true) ? $request->query('nhom') : ''];
         } elseif ($tab === 'lai-uoc-tinh') {
             $to = $this->date($request->query('den')) ?? Carbon::today();
             $from = $this->date($request->query('tu')) ?? $to->copy()->subMonthsNoOverflow(3)->addDay();
@@ -105,6 +109,28 @@ class FinanceController extends Controller
         }
 
         return view('pages.admin.finance.index', $data);
+    }
+
+    /** Kỳ của Lời lỗ theo khách: mặc định 01/01/2023 → hôm nay */
+    private function profitRange(Request $request): array
+    {
+        $to = $this->date($request->query('den')) ?? Carbon::today();
+        $from = $this->date($request->query('tu')) ?? Carbon::create(2023, 1, 1);
+
+        return $from->gt($to) ? [$to, $from] : [$from, $to];
+    }
+
+    /** Tải PDF Lời lỗ theo khách (bản gửi giám đốc) */
+    public function customerProfitPdf(Request $request)
+    {
+        [$from, $to] = $this->profitRange($request);
+        $cp = app(\App\Services\Accounting\CustomerProfitability::class)->analyze($from, $to);
+        @ini_set('memory_limit', '512M');
+        @set_time_limit(120);
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::setOptions(['isHtml5ParserEnabled' => true, 'defaultFont' => 'DejaVu Sans'])
+            ->loadView('pages.admin.finance.customer_profit_pdf', ['cp' => $cp])->setPaper('a4', 'landscape');
+
+        return $pdf->download('Loi-lo-theo-khach-' . $from->format('Y-m-d') . '_' . $to->format('Y-m-d') . '.pdf');
     }
 
     private function date($v): ?Carbon

@@ -284,6 +284,26 @@ class AccountantTools implements DepartmentTools
                 ],
             ],
             [
+                'name' => 'loi_lo_theo_khach',
+                'description' => 'LỜI / LỖ THEO TỪNG KHÁCH HÀNG mảng XQ / siêu âm lưu động (mặc định từ 01/01/2023 tới nay) — dùng khi hỏi "khách nào lời / lỗ", '
+                    . '"nên bỏ khách nào", "khách nào phải tăng giá", "biên lợi nhuận từng khách", "khách nào nợ dai". Tính kỹ hơn phan_tich_van_hanh: '
+                    . 'đơn đi chung xe chung ngày chỉ tính chi phí chuyến 1 lần, chuyến xa nhiều ngày gộp lại, phim theo số tờ thực tế, dầu + công tác hiệu chỉnh theo thực chi MISA, '
+                    . 'chi phí cố định MISA (642 + 635) phân cho dịch vụ theo ngày xe; kèm thu tiền (ngày thu TB, quá hạn) và dư nợ MISA 131. '
+                    . 'Mỗi khách có NHÓM A–F (A đề xuất bỏ, B tăng giá / đàm phán lại, C siết thu nợ, D chủ lực, E đang ổn, F đã ngừng 12 tháng) và CĂN CỨ. '
+                    . 'Cùng số với tab "Lời lỗ theo khách" ở trang Phân tích tài chính (có nút tải PDF cho giám đốc). Không truyền ma_khach = danh sách mọi khách (gọn); '
+                    . 'truyền ma_khach = chi tiết một khách (từng năm, từng kỳ MISA).',
+                'input_schema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'tu_ngay' => $date('Từ ngày, bỏ trống = 01/01/2023'),
+                        'den_ngay' => $date('Đến ngày, bỏ trống = hôm nay'),
+                        'ma_khach' => ['type' => 'string', 'description' => 'Mã đơn vị (vd YD2, TC, QA) để xem chi tiết một khách'],
+                        'nhom' => ['type' => 'string', 'enum' => ['A', 'B', 'C', 'D', 'E', 'F'], 'description' => 'Chỉ lấy khách thuộc một nhóm'],
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+            [
                 'name' => 'tuoi_no_tien_ket',
                 'description' => 'Phải thu XQ theo tuổi nợ (chưa đến hạn, quá hạn 1–30 / 31–60 / 61–90 / trên 90 ngày, chưa xuất hóa đơn) theo từng đơn vị, '
                     . '"tiền kẹt" (đơn đã chụp xong ≥ 7 ngày chưa xuất hóa đơn), số ngày thu tiền bình quân (DSO). Cùng số với trang Phân tích tài chính.',
@@ -539,6 +559,7 @@ class AccountantTools implements DepartmentTools
             'canh_bao_thue' => $this->taxAlerts((string) ($input['phan'] ?? 'tong_quan'), (int) ($input['nam'] ?? now()->year)),
             'kiem_tra_gia_hop_dong', 'sua_gia_don' => app(ContractPriceTool::class)->call($name, $input, $user),
             'phan_tich_van_hanh' => $this->operations($input),
+            'loi_lo_theo_khach' => $this->customerProfit($input),
             'tuoi_no_tien_ket' => $this->aging(),
             'hop_dong_khach_hang' => app(\App\Services\Accounting\ContractPricing::class)->forAssistant(
                 trim((string) ($input['tu_khoa'] ?? '')) ?: null, (int) ($input['so_ca'] ?? 0), max(1, (int) ($input['so_ngay'] ?? 1)), (int) ($input['km_khu_hoi'] ?? 0), trim((string) ($input['cong_ty'] ?? '')) ?: null),
@@ -678,6 +699,80 @@ class AccountantTools implements DepartmentTools
         }
 
         return app(\App\Services\Accounting\CfoAnalytics::class)->analyze($from, $to, (bool) ($input['so_sanh'] ?? true));
+    }
+
+    // ------------------------------------------------------------------
+    // loi_lo_theo_khach
+    // ------------------------------------------------------------------
+
+    private function customerProfit(array $input): array
+    {
+        $to = $this->parseDate((string) ($input['den_ngay'] ?? '')) ?? Carbon::today();
+        $from = $this->parseDate((string) ($input['tu_ngay'] ?? '')) ?? Carbon::create(2023, 1, 1);
+        if ($to->lt($from)) {
+            throw new InvalidArgumentException('Khoảng ngày không hợp lệ.');
+        }
+        $r = app(\App\Services\Accounting\CustomerProfitability::class)->analyze($from, $to);
+        $m = fn ($v) => $v === null ? null : (int) round((float) $v);
+        $pct = fn ($v) => $v === null ? null : round($v * 100, 1);
+        $code = mb_strtoupper(trim((string) ($input['ma_khach'] ?? '')));
+        $group = $this->optString($input, 'nhom');
+        $row = fn (array $c, bool $full) => array_filter([
+            'ma' => $c['ma'], 'ten' => $c['ten'], 'nhom' => $c['nhom'] . ' – ' . $c['nhom_ten'], 'tu' => $c['tu'], 'den' => $c['den'],
+            'so_don' => $c['so_don'], 'so_ca' => $m($c['so_ca']), 'doanh_thu' => $m($c['doanh_thu']), 'chi_phi_truc_tiep' => $m($c['chi_phi']),
+            'lai_gop' => $m($c['lai_gop']), 'bien_pct' => $pct($c['bien']), 'don_lo' => $c['don_lo'], 'gia_xq_ca' => $m($c['gia_xq_ca']),
+            'chiet_khau_pct' => $pct($c['chiet_khau_pct']), 'km_tb_khu_hoi' => $m($c['km_tb']), 'lai_gop_ngay_xe' => $m($c['lai_gop_ngay_xe']),
+            'sau_chi_phi_co_dinh' => $m($c['sau_cp_co_dinh']), 'ngay_thu_tien_tb' => $m($c['ngay_thu_tb']), 'con_no' => $m($c['con_no']),
+            'qua_han' => $m($c['qua_han']), 'qua_han_tren_90_ngay' => $m($c['qua_han_90']),
+            'du_no_misa' => $c['misa'] ? $m($c['misa']['du_no_cuoi']) : null, 'du_no_misa_den' => $c['misa']['den_ngay'] ?? null,
+            'can_cu' => $c['can_cu'],
+            'theo_nam' => $full ? array_map(fn ($y) => ['so_don' => $y['so_don'], 'doanh_thu' => $m($y['doanh_thu']), 'lai_gop' => $m($y['lai_gop'])], $c['nam']) : null,
+            'misa_tung_ky' => $full && $c['misa'] ? array_map(fn ($k) => array_map(fn ($v) => is_float($v) ? $m($v) : $v, $k), $c['misa']['ky']) : null,
+        ], fn ($v) => $v !== null);
+
+        $list = $r['khach'];
+        if ($code !== '') {
+            $list = array_values(array_filter($list, fn ($c) => mb_strtoupper($c['ma']) === $code));
+            if (!$list) {
+                return ['loi' => "Không có khách mã {$code} trong kỳ {$r['ky']}. Dùng tra_cuu_don_vi để tìm đúng mã."];
+            }
+        } elseif ($group) {
+            $list = array_values(array_filter($list, fn ($c) => $c['nhom'] === strtoupper($group)));
+        }
+        $counts = [];
+        foreach ($r['khach'] as $c) {
+            $counts[$c['nhom'] . ' – ' . $c['nhom_ten']] = ($counts[$c['nhom'] . ' – ' . $c['nhom_ten']] ?? 0) + 1;
+        }
+        ksort($counts);
+        $t = $r['tong'];
+
+        return [
+            'ky' => $r['ky'],
+            'nguon' => 'Đơn hàng trên web + sổ MISA đã tải lên (tới ' . ($r['misa_den_ngay'] ? Carbon::parse($r['misa_den_ngay'])->format('d/m/Y') : 'chưa có') . '). '
+                . 'Lãi gộp = doanh thu sau chiết khấu − chi phí trực tiếp ƯỚC TÍNH; chưa trừ lương văn phòng, khấu hao, lãi vay (phần đó ở sau_chi_phi_co_dinh, chỉ tham khảo).',
+            'tong' => ['so_don' => $t['so_don'], 'so_khach' => $t['so_khach'], 'doanh_thu' => $m($t['doanh_thu']), 'chi_phi_truc_tiep' => $m($t['chi_phi']),
+                'lai_gop' => $m($t['lai_gop']), 'bien_pct' => $pct($t['bien'])],
+            'theo_nam' => array_map(fn ($y) => ['doanh_thu' => $m($y['doanh_thu']), 'chi_phi_truc_tiep' => $m($y['chi_phi']), 'lai_gop' => $m($y['lai_gop']),
+                'bien_pct' => $pct($y['bien']), 'lai_gop_ngay_xe' => $m($y['lai_gop_ngay_xe']),
+                'chi_phi_co_dinh_misa_phan_cho_dich_vu' => $y['misa']['co_misa'] ? $m($y['misa']['pool_xq']) : null,
+                'hoa_von_can_lai_gop_ngay_xe' => $y['misa']['co_misa'] && $y['ngay_xe'] > 0 ? $m($y['misa']['pool_xq'] / $y['ngay_xe']) : null,
+                'sau_chi_phi_co_dinh' => $m($y['sau_chi_phi_co_dinh']), 'misa_chi_co_nua_nam' => $y['misa']['misa_nua_nam'] ?: null], $r['theo_nam']),
+            'lai_gop_ngay_xe_chung' => $m($r['lai_gop_ngay_xe_chung']),
+            'so_khach_theo_nhom' => $counts,
+            'tieu_chi' => 'A: lãi gộp âm (≥ 2 đơn hoặc lỗ > 5 tr), hoặc biên < 10% kèm thu chậm > 60 ngày / quá hạn > 90 ngày / dư nợ MISA kéo dài. '
+                . 'B: biên < 20%, hoặc ≥ 30% số đơn lỗ, hoặc lãi gộp / ngày xe < nửa mức chung. C: thu tiền TB > 60 ngày, quá hạn > 90 ngày trên 5 tr, dư nợ MISA > 1 tr hai kỳ liền. '
+                . 'D: 12 khách lãi gộp lớn nhất, biên ≥ 30%. F: không có đơn 12 tháng. Khách nhóm B số lượng lớn vẫn có lãi gộp dương: bỏ thì mất phần bù chi phí cố định, nên tăng giá thay vì bỏ.',
+            'gia_chuan_xq_ca' => $m($r['gia_chuan_xq']),
+            'hieu_chinh_misa' => 'Dầu + công tác theo đơn giá mặc định nhân hệ số ' . round($r['hieu_chinh']['k'], 2) . ' cho khớp thực chi năm ' . $r['hieu_chinh']['nam']
+                . ' (xăng dầu ' . $m($r['hieu_chinh']['xang_dau_misa']) . ' + tạm ứng chuyến đi ' . $m($r['hieu_chinh']['tam_ung_chuyen_di']) . ').',
+            'luu_y' => [$r['sieu_am']['ghi_chu'] . ' (siêu âm: ' . $r['sieu_am']['so_don'] . ' đơn, doanh thu ' . $m($r['sieu_am']['doanh_thu']) . ').',
+                'Xe thuê / xe tăng cường: không thấy khoản thuê xe trong MISA; nếu trả ngoài sổ thì chi phí các đơn đó đang thấp hơn thực tế.'],
+            // Khách đã ngừng (F) chỉ ghi gọn khi không hỏi riêng nhóm F / một khách
+            'khach' => array_values(array_map(fn ($c) => $row($c, $code !== ''), array_filter($list, fn ($c) => $c['nhom'] !== 'F' || $code !== '' || $group))),
+            'khach_da_ngung' => ($code === '' && !$group) ? array_values(array_map(fn ($c) => ['ma' => $c['ma'], 'den' => $c['den'], 'doanh_thu' => $m($c['doanh_thu']),
+                'lai_gop' => $m($c['lai_gop']), 'bien_pct' => $pct($c['bien'])], array_filter($list, fn ($c) => $c['nhom'] === 'F'))) : null,
+            'xem_tren_web' => route('finance.index', ['tab' => 'loi-lo-khach']),
+        ];
     }
 
     // ------------------------------------------------------------------
