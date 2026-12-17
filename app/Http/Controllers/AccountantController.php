@@ -189,6 +189,13 @@ class AccountantController extends Controller
 			$params = self::resultParams($params);
 			$params['only_scheduled'] = 1;
 		}
+		// Trang Công nợ Sales: nhân viên Sales không lọc / dò theo ngày trả bác sĩ
+		if ($request->routeIs('accountant_sales.*') && !self::seesDoctorPay($request->user())) {
+			if ($currentField === 'accountant_doctor_date_payment') {
+				return response()->json([]);
+			}
+			unset($params['accountant_doctor_date_payment']);
+		}
 		// 3. LOGIC EXCEL: "SELF-EXCLUSION"
 		// Khi đang lấy danh sách options cho cột "car_name", ta KHÔNG ĐƯỢC lọc theo "car_name"
 		// Nếu lọc theo chính nó, danh sách trả về sẽ chỉ còn lại đúng cái đang chọn, user không chọn cái khác được.
@@ -1015,6 +1022,11 @@ class AccountantController extends Controller
 			'type' => $type
 		]);
 
+		$doctorPay = self::seesDoctorPay($request->user());
+		if (!$doctorPay) {
+			unset($params['accountant_doctor_date_payment']);
+		}
+
 		$baseQuery = Accountant::getAccountantByFilter($params);
 
 		$totals = $baseQuery->clone()
@@ -1054,7 +1066,7 @@ class AccountantController extends Controller
 				'accountant_owe',
 				'accountant_discount_day',
 				'accountant_doctor_read',
-				'accountant_doctor_date_payment',
+				$doctorPay ? 'accountant_doctor_date_payment' : DB::raw('NULL as accountant_doctor_date_payment'),
 				'accountant_35X43',
 				'accountant_polime',
 				'accountant_8X10',
@@ -1092,7 +1104,7 @@ class AccountantController extends Controller
 
 		$response = [
 			'success'       => true,
-			'html'          => view('pages.admin.accountant.sales.data_render', ['accountantData' => $data, 'sttStart' => $sttStart])->render(),
+			'html'          => view('pages.admin.accountant.sales.data_render', ['accountantData' => $data, 'sttStart' => $sttStart, 'doctorPay' => $doctorPay])->render(),
 			'next_page_url' => $data->nextPageUrl(),
 		];
 
@@ -1114,6 +1126,15 @@ class AccountantController extends Controller
 			];
 		}
 		return response()->json($response);
+	}
+
+	/**
+	 * Ngày trả tiền bác sĩ (NTT) trên trang Công nợ Sales: chỉ Admin, giám đốc, Kế toán thấy.
+	 * Nhân viên Sales không thấy, không lọc, không xuất Excel cột này.
+	 */
+	public static function seesDoctorPay($user): bool
+	{
+		return \App\Http\Middleware\PageAccess::allows($user, ['debt_accountant']);
 	}
 
 	public function updateRowSales(Request $request)

@@ -978,7 +978,13 @@ class OrderController extends Controller
 			return Excel::download(new ExcelExport($filters, true), 'Cong-no-ket-qua.xlsx');
 		}
 
-		return Excel::download(new ExcelExport($filters), 'Accountant.xlsx');
+		// Nhân viên Sales: không có cột / bộ lọc ngày trả bác sĩ
+		$doctorPay = AccountantController::seesDoctorPay($user);
+		if (!$doctorPay) {
+			unset($filters['accountant_doctor_date_payment']);
+		}
+
+		return Excel::download(new ExcelExport($filters, false, $doctorPay), 'Accountant.xlsx');
 	}
 
 	public function exportMisa(Request $request)

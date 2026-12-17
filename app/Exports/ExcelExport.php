@@ -20,10 +20,14 @@ class ExcelExport implements WithHeadings, FromQuery, WithMapping, ShouldAutoSiz
     /** true = bản cho bộ phận Kết quả: không có tiền, hóa đơn, thanh toán, chiết khấu, lợi nhuận, ngày trả bác sĩ */
     protected bool $resultOnly;
 
-    public function __construct($filters, bool $resultOnly = false)
+    /** false = bỏ cột ngày trả bác sĩ (NTT): nhân viên Sales xuất từ trang Công nợ Sales */
+    protected bool $doctorPay;
+
+    public function __construct($filters, bool $resultOnly = false, bool $doctorPay = true)
     {
         $this->filters = $filters;
         $this->resultOnly = $resultOnly;
+        $this->doctorPay = $doctorPay;
     }
 
     public function headings(): array
@@ -33,7 +37,7 @@ class ExcelExport implements WithHeadings, FromQuery, WithMapping, ShouldAutoSiz
                 '35x43', 'Polime', '8x10', '10x12', 'Ghi chú', 'Ghi chú Sales', 'Trạng thái đơn hàng'];
         }
 
-        return [
+        $row = [
             'Mã đơn hàng',
             'Tháng',
             'Ngày chụp',
@@ -73,6 +77,8 @@ class ExcelExport implements WithHeadings, FromQuery, WithMapping, ShouldAutoSiz
             'Ghi chú',
             'Trạng thái đơn hàng',
         ];
+
+        return $this->dropDoctorPay($row);
     }
 
     public function query()
@@ -158,7 +164,7 @@ class ExcelExport implements WithHeadings, FromQuery, WithMapping, ShouldAutoSiz
             ];
         }
 
-        return [
+        $row = [
             $accountant->order_id,
             $accountant->accountant_month,
             $accountant->ord_start_day != null ? date('d/m/Y', strtotime($accountant->ord_start_day)) : '',
@@ -198,6 +204,8 @@ class ExcelExport implements WithHeadings, FromQuery, WithMapping, ShouldAutoSiz
             $accountant->accountant_note,
             statusRenameFunction($accountant->status_id),
         ];
+
+        return $this->dropDoctorPay($row);
     }
     public function styles(Worksheet $sheet)
     {
@@ -205,4 +213,18 @@ class ExcelExport implements WithHeadings, FromQuery, WithMapping, ShouldAutoSiz
             1 => ['font' => ['bold' => true]],
         ];
     }
+
+    /** Bỏ cột NTT (ngày trả bác sĩ) khi người xuất không được xem */
+    private function dropDoctorPay(array $row): array
+    {
+        if ($this->doctorPay) {
+            return $row;
+        }
+        array_splice($row, self::NTT_INDEX, 1);
+
+        return $row;
+    }
+
+    /** Vị trí cột NTT trong bản đầy đủ (ngay sau "BS đọc kq") */
+    private const NTT_INDEX = 25;
 }

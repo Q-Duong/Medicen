@@ -168,9 +168,12 @@
                             <th>
                                 <x-excel-filter field="accountant_doctor_read" label="BS Đọc" />
                             </th>
+                            {{-- Ngày trả bác sĩ: chỉ Admin / giám đốc / Kế toán thấy --}}
+                            @if (\App\Http\Controllers\AccountantController::seesDoctorPay(Auth::user()))
                             <th>
                                 <x-excel-filter field="accountant_doctor_date_payment" label="NTT" />
                             </th>
+                            @endif
                             <th>
                                 <x-excel-filter field="ord_form" label="HT in Phim" />
                             </th>

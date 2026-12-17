@@ -161,11 +161,13 @@
             {{ $accountant->accountant_doctor_read }}
         </td>
 
+        @if ($doctorPay ?? false)
         <td>
             <input type="text" inputmode="numeric" placeholder="dd/mm/yyyy" maxlength="10" name="accountant_doctor_date_payment"
                 class="textbox-accountant  width-accountant-day accountant_doctor_date_payment input-accountant acc-date"
                 value="{{ smartFormatDate($accountant->accountant_doctor_date_payment) }}" disabled>
         </td>
+        @endif
 
         <td>
             {{ $accountant->ord_form == 'PhimLon' ? 'IN35X43' : $accountant->ord_form }}
