@@ -94,6 +94,8 @@
             return origFetch.apply(this, arguments).then(function (res) {
                 if (res && res.status === 423) {
                     res.clone().text().then(function (t) { handle(423, t, init && init.body); }).catch(function () {});
+                } else if (res && res.ok) {
+                    syncSoon();
                 }
                 return res;
             });
@@ -109,6 +111,8 @@
                 var t = '';
                 try { t = xhr.responseType === '' || xhr.responseType === 'text' ? xhr.responseText : JSON.stringify(xhr.response); } catch (e) { /* bỏ qua */ }
                 handle(423, t, body);
+            } else if (xhr.status >= 200 && xhr.status < 300) {
+                syncSoon();
             }
         });
         return origSend.apply(this, arguments);
@@ -147,16 +151,42 @@
     // Ổ khóa trên thanh trên cùng (chỉ tài khoản xem được sổ)
     function lockBtn() { return document.querySelector('#app-booklock .app-booklock__btn'); }
 
+    var deadline = null; // giờ (ms) sổ sẽ tự khóa nếu không thao tác
+
     function paintLock(st) {
         var b = lockBtn();
         if (!b || !st) return;
         var open = !st.locked;
+        deadline = open ? Date.now() + (st.remaining || 0) * 1000 : null;
         b.classList.toggle('is-open', open);
         var i = b.querySelector('i');
         if (i) i.className = 'fas ' + (open ? 'fa-lock-open' : 'fa-lock');
-        var mins = Math.max(1, Math.ceil((st.remaining || 0) / 60));
-        b.title = open ? 'Sổ nội bộ đang mở, tự khóa sau khoảng ' + mins + ' phút không thao tác — bấm để khóa ngay' : 'Sổ nội bộ đang khóa — bấm để mở';
         b.setAttribute('aria-label', open ? 'Khóa sổ nội bộ' : 'Mở khóa sổ nội bộ');
+        paintMins();
+    }
+
+    // Số phút còn lại trên ổ khóa, đếm lùi tại chỗ (không hỏi máy chủ)
+    function paintMins() {
+        var b = lockBtn();
+        if (!b) return;
+        var badge = b.querySelector('.app-booklock__mins');
+        var open = b.classList.contains('is-open') && deadline;
+        var mins = open ? Math.max(1, Math.ceil((deadline - Date.now()) / 60000)) : 0;
+        if (badge) {
+            badge.hidden = !open;
+            badge.textContent = mins + 'p';
+            badge.classList.toggle('is-urgent', open && mins <= 5);
+            badge.classList.toggle('is-soon', open && mins > 5 && mins <= 10);
+        }
+        b.title = open ? 'Sổ nội bộ đang mở, tự khóa sau khoảng ' + mins + ' phút không thao tác — bấm để khóa ngay' : 'Sổ nội bộ đang khóa — bấm để mở';
+    }
+
+    // Thao tác chạy ngầm trên trang sổ làm máy chủ tính lại giờ: hỏi lại (tối đa 1 lần / 30 giây)
+    var lastSync = 0;
+    function syncSoon() {
+        if (!lockBtn() || Date.now() - lastSync < 30000) return;
+        lastSync = Date.now();
+        setTimeout(function () { check('activity'); }, 1500);
     }
 
     function csrf() {
@@ -211,6 +241,7 @@
     document.addEventListener('DOMContentLoaded', function () {
         if (!STATUS_URL) return;
         if (GUARDED_PAGE || lockBtn()) check('load');
+        if (lockBtn()) setInterval(paintMins, 15000);
         document.addEventListener('click', clickLock);
         // Mở khung chat nổi / đổi trợ lý → kiểm tra ngay
         document.addEventListener('click', function (e) {

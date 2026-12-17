@@ -23,17 +23,26 @@
             </li>
             @if ($me && \App\Services\Security\BookLock::enabled() && \App\Http\Middleware\PageAccess::allows($me, config('book_lock.groups', [])))
                 {{-- Ổ khóa sổ nội bộ: cam = đang mở (bấm để khóa ngay), xám = đang khóa (bấm để mở). JS: assets/js/support/book-lock.js --}}
-                @php $blOpen = \App\Services\Security\BookLock::unlocked(request()); @endphp
+                @php
+                    $blOpen = \App\Services\Security\BookLock::unlocked(request());
+                    $blMins = $blOpen ? max(1, (int) ceil(\App\Services\Security\BookLock::status(request())['remaining'] / 60)) : 0;
+                @endphp
                 <li class="app-booklock" id="app-booklock" data-lock-url="{{ route('books.lock') }}" data-unlock-url="{{ route('books.unlock') }}">
                     <a href="javascript:;" class="app-bell__btn app-booklock__btn {{ $blOpen ? 'is-open' : '' }}" role="button"
-                        title="{{ $blOpen ? 'Sổ nội bộ đang mở — bấm để khóa ngay' : 'Sổ nội bộ đang khóa — bấm để mở' }}"
+                        title="{{ $blOpen ? 'Sổ nội bộ đang mở, tự khóa sau khoảng ' . $blMins . ' phút không thao tác — bấm để khóa ngay' : 'Sổ nội bộ đang khóa — bấm để mở' }}"
                         aria-label="{{ $blOpen ? 'Khóa sổ nội bộ' : 'Mở khóa sổ nội bộ' }}">
                         <i class="fas {{ $blOpen ? 'fa-lock-open' : 'fa-lock' }}"></i>
+                        {{-- Số phút còn lại trước khi tự khóa (giống số trên chuông) --}}
+                        <span class="app-bell__badge app-booklock__mins {{ $blOpen && $blMins <= 5 ? 'is-urgent' : ($blOpen && $blMins <= 10 ? 'is-soon' : '') }}" @if (!$blOpen) hidden @endif>{{ $blMins }}p</span>
                     </a>
                 </li>
                 <style>
                     .app-booklock { margin-right: 10px; }
-                    .app-booklock__btn > i { font-size: 15px; }
+                    .app-booklock__btn > i { font-size: 15px; width: 1em; text-align: center; }
+                    /* Số phút: xanh lá > 10 phút, vàng 6–10, đỏ ≤ 5 */
+                    .app-bell__badge.app-booklock__mins { background: #1e8e3e; }
+                    .app-bell__badge.app-booklock__mins.is-soon { background: #e3a008; }
+                    .app-bell__badge.app-booklock__mins.is-urgent { background: #d93025; }
                     .app-header .top-nav ul.top-menu > li.app-booklock > a.app-booklock__btn.is-open { border-color: #c96442; color: #c96442; background: #fbefe9; }
                     .app-header .top-nav ul.top-menu > li.app-booklock > a.app-booklock__btn.is-open:hover { background: #c96442; color: #fff; }
                 </style>
