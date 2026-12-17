@@ -58,8 +58,8 @@
             '<div class="bl-modal__icon"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V11a2 2 0 0 0-2-2h-1V6a5 5 0 0 0-5-5zm-3 5a3 3 0 1 1 6 0v3H9V6zm3 8a2 2 0 0 1 1 3.73V19h-2v-1.27A2 2 0 0 1 12 14z"/></svg></div>' +
             '<h3>Sổ nội bộ đã tự khóa</h3>' +
             '<p>' + (info && info.early
-                ? 'Đã lâu không thao tác nên sổ khóa lại để bảo vệ số liệu. Mở khóa bằng mã 6 số trên điện thoại để tiếp tục' + (info.assistant ? ' hỏi Trợ lý Kế toán.' : ' xem sổ.')
-                : 'Đã lâu không thao tác nên sổ khóa lại để bảo vệ số liệu. Thao tác vừa rồi <b>chưa được lưu</b>. Mở khóa bằng mã 6 số trên điện thoại rồi làm lại.') + '</p>' +
+                ? 'Đã lâu không thao tác nên sổ khóa lại để bảo vệ số liệu. Mở khóa bằng mã 6 số (ứng dụng hoặc email) để tiếp tục' + (info.assistant ? ' hỏi Trợ lý Kế toán.' : ' xem sổ.')
+                : 'Đã lâu không thao tác nên sổ khóa lại để bảo vệ số liệu. Thao tác vừa rồi <b>chưa được lưu</b>. Mở khóa bằng mã 6 số (ứng dụng hoặc email) rồi làm lại.') + '</p>' +
             '<div class="bl-modal__actions">' +
             '<button type="button" class="bl-modal__later">Để sau</button>' +
             '<a class="bl-modal__go" href="' + unlockUrl(info && info.unlock_url) + '">Mở khóa</a>' +
@@ -210,8 +210,9 @@
             if (!st) return;
             clearTimeout(timer);
             paintLock(st);
-            // Đang đứng trên trang sổ thì rời đi luôn, không để số liệu nằm trên màn hình
-            if (GUARDED_PAGE) location.href = unlockUrl(st.unlock_url);
+            // Đang đứng trên trang sổ thì rời về Trang chủ, không để số liệu nằm trên màn hình.
+            // Không chuyển sang trang nhập mã: trang đó tự gửi mã qua email, khóa xong không cần mã.
+            if (GUARDED_PAGE) location.href = li.getAttribute('data-home-url') || '/';
         }).catch(function () {});
     }
 

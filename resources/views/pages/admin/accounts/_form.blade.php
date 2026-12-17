@@ -68,6 +68,28 @@
     </label>
 </div>
 
+@if ($canBookLockEmail ?? false)
+    <h2 class="sf-section">Khóa sổ nội bộ <small>(chỉ Admin thấy và sửa)</small></h2>
+    <div class="sf-grid">
+        <label class="sf-input @error('book_lock_email') has-error @enderror">
+            <span>Email nhận mã
+                @if ($account?->book_lock_email)
+                    @if ($account->book_lock_email_verified_at)
+                        <em class="sf-lock" style="color:#137333"><i class="fas fa-check-circle"></i> đã xác nhận {{ $account->book_lock_email_verified_at->format('d/m/Y') }}</em>
+                    @else
+                        <em class="sf-lock"><i class="far fa-clock"></i> chưa xác nhận</em>
+                    @endif
+                @endif
+            </span>
+            <input type="email" name="book_lock_email" value="{{ $v('book_lock_email') }}" placeholder="Hộp thư thật, vd ten.canhan@gmail.com" autocomplete="off">
+            @error('book_lock_email')<small class="sf-error"><i class="fas fa-exclamation-circle"></i> {{ $message }}</small>@enderror
+            <small class="sf-hint">Hộp thư nhận mã 6 số khi mở sổ nội bộ (Kế toán, Tổng quan điều hành, Trợ lý Kế toán) nếu người này chọn nhận mã qua email.
+                Tên đăng nhập cũ không phải hộp thư thật nên phải ghi riêng ở đây. Để trống = chỉ mở được bằng ứng dụng điện thoại.
+                Lần đầu người đó nhập đúng mã gửi tới hộp thư này thì tính là đã xác nhận.</small>
+        </label>
+    </div>
+@endif
+
 <h2 class="sf-section">Thông tin cá nhân <small>(không bắt buộc)</small></h2>
 <div class="sf-grid">
     <label class="sf-input @error('profile_firstname') has-error @enderror">

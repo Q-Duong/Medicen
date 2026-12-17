@@ -45,6 +45,7 @@ class User extends Authenticatable
         'locked_at' => 'datetime',
         'totp_secret' => 'encrypted', // khóa mã điện thoại (khóa sổ nội bộ), mã hóa bằng APP_KEY
         'totp_enabled_at' => 'datetime',
+        'book_lock_email_verified_at' => 'datetime',
     ];
 
     /** Tài khoản đã khóa (người đã nghỉ): không đăng nhập được, dữ liệu cũ giữ nguyên */

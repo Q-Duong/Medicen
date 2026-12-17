@@ -50,6 +50,7 @@
                         <th>Mã</th>
                         <th>Tài khoản</th>
                         <th>Email đăng nhập</th>
+                        @if ($canBookLockEmail)<th>Email nhận mã</th>@endif
                         <th>Họ tên</th>
                         <th>Loại</th>
                         <th>Phòng ban</th>
@@ -70,6 +71,17 @@
                                 </div>
                             </td>
                             <td data-label="Email đăng nhập">{{ $a->email }}</td>
+                            @if ($canBookLockEmail)
+                                <td data-label="Email nhận mã">
+                                    @if ($a->book_lock_email)
+                                        {{ $a->book_lock_email }}
+                                        <div class="sf-note">@if ($a->book_lock_email_verified_at)<i class="fas fa-check-circle" style="color:#137333"></i> Đã xác nhận @else<i class="far fa-clock"></i> Chưa xác nhận @endif
+                                            @if ($a->book_lock_method === 'email') · đang dùng @endif</div>
+                                    @else
+                                        <span class="sf-muted">—</span>
+                                    @endif
+                                </td>
+                            @endif
                             <td data-label="Họ tên">
                                 @if ($fullName !== '')
                                     {{ $fullName }}@if ($a->profile_phone)<div class="sf-note">{{ $a->profile_phone }}</div>@endif
@@ -118,7 +130,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="7" class="sf-empty">{{ $locked ? 'Chưa khóa tài khoản nào.' : 'Không có tài khoản nào khớp bộ lọc.' }}</td></tr>
+                        <tr><td colspan="{{ $canBookLockEmail ? 8 : 7 }}" class="sf-empty">{{ $locked ? 'Chưa khóa tài khoản nào.' : 'Không có tài khoản nào khớp bộ lọc.' }}</td></tr>
                     @endforelse
                 </tbody>
             </table>

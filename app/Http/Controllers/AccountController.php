@@ -55,6 +55,7 @@ class AccountController extends Controller
             + ['locked' => User::whereNotNull('locked_at')->count()];
 
         return view('pages.admin.accounts.index', [
+            'canBookLockEmail' => self::canEditBookLockEmail(),
             'accounts' => $accounts,
             'counts' => $counts,
             'roles' => self::ROLES,
@@ -107,6 +108,7 @@ class AccountController extends Controller
             $this->saveProfile($user, $data);
             $user->save();
         });
+        $this->saveBookLockEmail($user, $data);
         Log::info('Thêm tài khoản', ['user_id' => $user->id, 'by' => Auth::id()]);
 
         return Redirect::route('accounts.index')->with('success', "Đã thêm tài khoản {$user->name} ({$user->email}).");
@@ -147,6 +149,7 @@ class AccountController extends Controller
             $this->saveProfile($user, $data);
             $user->save();
         });
+        $this->saveBookLockEmail($user, $data);
         Log::info('Sửa tài khoản', ['user_id' => $user->id, 'password_changed' => $changedPassword, 'by' => Auth::id()]);
 
         return Redirect::route('accounts.index')->with('success', "Đã cập nhật tài khoản {$user->name}" . ($changedPassword ? ' (đã đổi mật khẩu)' : '') . '.');
@@ -198,7 +201,29 @@ class AccountController extends Controller
             'departments' => config('departments', []),
             'specialNames' => self::SPECIAL_NAMES,
             'isMe' => $user && Auth::id() === $user->id,
+            'canBookLockEmail' => self::canEditBookLockEmail(),
         ];
+    }
+
+    /** Email nhận mã mở khóa sổ: chỉ tài khoản Admin chính (không phải SubAdmin / giám đốc) được thêm, sửa */
+    public static function canEditBookLockEmail(): bool
+    {
+        return \App\Services\Claude\AssistantAccess::isFullAdmin(Auth::user());
+    }
+
+    private function saveBookLockEmail(User $user, array $data): void
+    {
+        if (!self::canEditBookLockEmail() || !array_key_exists('book_lock_email', $data)) {
+            return;
+        }
+        $new = trim((string) $data['book_lock_email']) ?: null;
+        $old = $user->book_lock_email;
+        if (mb_strtolower((string) $new) === mb_strtolower((string) $old)) {
+            return;
+        }
+        // Đổi hộp thư thì phải xác nhận lại (lần đầu nhập đúng mã gửi tới hộp thư mới)
+        $user->forceFill(['book_lock_email' => $new, 'book_lock_email_verified_at' => null])->save();
+        \App\Models\ActivityLog::record('bao_mat', 'sua', 'Email nhận mã mở khóa sổ của ' . $user->name . ': ' . ($old ?: 'trống') . ' → ' . ($new ?: 'trống'));
     }
 
     private function validated(Request $request, ?User $user): array
@@ -214,7 +239,9 @@ class AccountController extends Controller
             'profile_phone' => ['nullable', 'regex:/^0\d{9}$/'],
             'profile_gender' => ['nullable', 'in:0,1'],
             'day_of_birth' => ['nullable', 'date'],
+            'book_lock_email' => ['nullable', 'email', 'max:255'],
         ], [
+            'book_lock_email.email' => 'Email nhận mã không đúng định dạng.',
             'name.required' => 'Vui lòng nhập tên tài khoản.',
             'email.required' => 'Vui lòng nhập email đăng nhập.',
             'email.email' => 'Email không đúng định dạng.',

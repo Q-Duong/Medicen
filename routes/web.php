@@ -157,6 +157,8 @@ Route::prefix('admin')->middleware(['auth'])->group(function () {
     // Khóa sổ nội bộ: mở bằng mã 6 số trên điện thoại (App\Services\Security\BookLock)
     Route::get('mo-khoa-so', [\App\Http\Controllers\BookLockController::class, 'show'])->name('books.unlock');
     Route::post('mo-khoa-so', [\App\Http\Controllers\BookLockController::class, 'submit'])->name('books.unlock.submit')->middleware('throttle:20,1');
+    Route::post('mo-khoa-so/cach-nhan-ma', [\App\Http\Controllers\BookLockController::class, 'useMethod'])->name('books.unlock.use');
+    Route::post('mo-khoa-so/gui-lai-ma', [\App\Http\Controllers\BookLockController::class, 'resend'])->name('books.unlock.resend')->middleware('throttle:6,1');
     Route::post('khoa-so', [\App\Http\Controllers\BookLockController::class, 'lock'])->name('books.lock');
     Route::get('khoa-so/trang-thai', [\App\Http\Controllers\BookLockController::class, 'status'])->name('books.status')->middleware('throttle:60,1');
     Route::get('tong-quan-dieu-hanh', [\App\Http\Controllers\DirectorController::class, 'index'])->name('director.index')->middleware('access:director');

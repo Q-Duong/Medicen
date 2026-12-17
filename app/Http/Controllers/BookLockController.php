@@ -6,7 +6,7 @@ use App\Services\Security\BookLock;
 use Illuminate\Http\Request;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
-/** Trang mở khóa sổ nội bộ: cài mã điện thoại lần đầu (quét QR) và nhập mã 6 số mỗi lần mở */
+/** Trang mở khóa sổ nội bộ: chọn cách nhận mã (ứng dụng / email), cài mã điện thoại lần đầu (quét QR), nhập mã 6 số mỗi lần mở */
 class BookLockController extends Controller
 {
     public function show(Request $request)
@@ -20,7 +20,22 @@ class BookLockController extends Controller
         if (BookLock::unlocked($request)) {
             return redirect()->to($this->intended($request));
         }
-        $data = ['user' => $user, 'idle' => BookLock::idleMinutes(), 'lockout' => BookLock::lockedOutMinutes($user)];
+        $method = BookLock::method($request);
+        $data = ['user' => $user, 'idle' => BookLock::idleMinutes(), 'lockout' => BookLock::lockedOutMinutes($user),
+            'method' => $method, 'emailEnabled' => BookLock::emailEnabled(), 'enrolled' => BookLock::enrolled($user)];
+        if ($method === null) {
+            // Chưa chọn cách nhận mã: trang hỏi chọn ứng dụng hay email
+            return view('pages.admin.books.unlock', $data);
+        }
+        if ($method === 'email') {
+            // Không tự gửi mã khi mở trang: hiện nút "Gửi mã", bấm mới gửi (tránh mail thừa khi lỡ vào trang sổ).
+            // Chỉ hiện ô nhập mã khi đã bấm gửi trong lần mở khóa này (mã cũ còn hạn từ lần trước không tính).
+            $data['codeSent'] = BookLock::codeSentThisTime($request);
+            $data['resendWait'] = BookLock::resendWait($user);
+            $data['codeMinutes'] = (int) config('book_lock.email_code_minutes', 10);
+
+            return view('pages.admin.books.unlock', $data);
+        }
         if (!BookLock::enrolled($user)) {
             $secret = BookLock::pendingSecret($request);
             $data['secret'] = trim(chunk_split($secret, 4, ' '));
@@ -34,14 +49,43 @@ class BookLockController extends Controller
     {
         $request->validate(['code' => 'required|string|max:12']);
         $user = $request->user();
-        $error = BookLock::enrolled($user)
-            ? BookLock::unlock($request, (string) $request->input('code'))
-            : BookLock::enroll($request, (string) $request->input('code'));
+        $code = (string) $request->input('code');
+        $error = match (true) {
+            BookLock::method($request) === 'email' => BookLock::unlockByEmail($request, $code),
+            BookLock::enrolled($user) => BookLock::unlock($request, $code),
+            default => BookLock::enroll($request, $code),
+        };
         if ($error) {
             return back()->withErrors(['code' => $error]);
         }
 
         return redirect()->to($this->intended($request))->with('success', 'Đã mở khóa sổ nội bộ. Tự khóa lại sau ' . BookLock::idleMinutes() . ' phút không thao tác.');
+    }
+
+    /** Chọn / đổi cách nhận mã trên trang mở khóa (ứng dụng hoặc email) */
+    public function useMethod(Request $request)
+    {
+        $method = (string) $request->input('method');
+        BookLock::useMethod($request, $method);
+        // Bấm "Nhận mã qua email" ở màn chọn = đã xác nhận muốn nhận mã: gửi luôn
+        if ($method === 'email' && BookLock::method($request) === 'email' && !BookLock::codeSentThisTime($request)) {
+            if ($err = BookLock::sendEmailCode($request)) {
+                return redirect()->route('books.unlock')->withErrors(['code' => $err]);
+            }
+        }
+
+        return redirect()->route('books.unlock');
+    }
+
+    /** Gửi mã / gửi lại mã vào email (nút trên trang mở khóa) */
+    public function resend(Request $request)
+    {
+        BookLock::useMethod($request, 'email');
+        if ($err = BookLock::sendEmailCode($request)) {
+            return redirect()->route('books.unlock')->withErrors(['code' => $err]);
+        }
+
+        return redirect()->route('books.unlock');
     }
 
     /** Trình duyệt hỏi sổ còn mở không (mở Trợ lý, quay lại tab, hết giờ) — không tính là thao tác */

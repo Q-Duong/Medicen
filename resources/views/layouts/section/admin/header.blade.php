@@ -27,7 +27,7 @@
                     $blOpen = \App\Services\Security\BookLock::unlocked(request());
                     $blMins = $blOpen ? max(1, (int) ceil(\App\Services\Security\BookLock::status(request())['remaining'] / 60)) : 0;
                 @endphp
-                <li class="app-booklock" id="app-booklock" data-lock-url="{{ route('books.lock') }}" data-unlock-url="{{ route('books.unlock') }}">
+                <li class="app-booklock" id="app-booklock" data-lock-url="{{ route('books.lock') }}" data-unlock-url="{{ route('books.unlock') }}" data-home-url="{{ route('admin.home') }}">
                     <a href="javascript:;" class="app-bell__btn app-booklock__btn {{ $blOpen ? 'is-open' : '' }}" role="button"
                         title="{{ $blOpen ? 'Sổ nội bộ đang mở, tự khóa sau khoảng ' . $blMins . ' phút không thao tác — bấm để khóa ngay' : 'Sổ nội bộ đang khóa — bấm để mở' }}"
                         aria-label="{{ $blOpen ? 'Khóa sổ nội bộ' : 'Mở khóa sổ nội bộ' }}">
