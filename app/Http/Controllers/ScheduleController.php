@@ -22,40 +22,41 @@ class ScheduleController extends Controller
 
 	public function showLogin()
 	{
+		// Đã đăng nhập (kể cả nhờ Ghi nhớ đăng nhập): vào thẳng trang lịch của mình
+		if (Auth::check() && !Auth::user()->isLocked()) {
+			return Redirect::route(self::homeRoute(Auth::user()));
+		}
+
 		return view('pages.client.schedule.login');
+	}
+
+	private static function homeRoute($user): string
+	{
+		return match ($user->name) {
+			'Admin', 'Office' => 'schedules.results.index',
+			'Sale' => 'schedules.sales.index',
+			'Technician' => 'schedules.technicians.index',
+			default => 'admin.home',
+		};
 	}
 
 	public function login(Request $request)
 	{
 		$data = $request->all();
+		$remember = $request->boolean('remember');
 		if (Auth::attempt([
-			'email' => $data['email'],
-			'password' => $data['password'],
-		], true)) {
+			'email' => $data['email'] ?? '',
+			'password' => $data['password'] ?? '',
+		], $remember)) {
 			if (Auth::user()->isLocked()) {
 				Auth::logout();
-				return Redirect::route('schedules.login')->with('error', 'Tài khoản này đã bị khóa. Liên hệ Admin nếu cần mở lại.');
+				return Redirect::route('schedules.login')->withInput($request->only('email', 'remember'))->with('error', 'Tài khoản này đã bị khóa. Liên hệ Admin nếu cần mở lại.');
 			}
-			switch (Auth::user()->name) {
-				case ('Admin'):
-					$route = 'schedules.results.index';
-					break;
-				case ('Sale'):
-					$route = 'schedules.sales.index';
-					break;
-				case ('Technician'):
-					$route = 'schedules.technicians.index';
-					break;
-				case ('Office'):
-					$route = 'schedules.results.index';
-					break;
-				default:
-					$route = 'admin.home';
-					break;
-			}
-			return Redirect::route($route);
+			\App\Http\Controllers\Auth\LoginController::rememberChoice($request, (string) $data['email'], $remember);
+
+			return Redirect::route(self::homeRoute(Auth::user()));
 		} else {
-			return Redirect::route('schedules.login')->with('error', 'Mật khẩu hoặc tài khoản bị sai.Vui lòng nhập lại');
+			return Redirect::route('schedules.login')->withInput($request->only('email', 'remember'))->with('error', 'Email hoặc mật khẩu không đúng. Vui lòng nhập lại.');
 		}
 	}
 

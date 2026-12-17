@@ -49,18 +49,35 @@ class LoginController extends Controller
     }
     function login(Request $request){
         $data=$request->all();
+        $remember = $request->boolean('remember');
         if(Auth::attempt([
-                'email' => $data['account_username'],
-                'password' => $data['account_password']
-            ],true)){
+                'email' => $data['account_username'] ?? '',
+                'password' => $data['account_password'] ?? ''
+            ],$remember)){
             if (Auth::user()->isLocked()) {
                 Auth::logout();
-                return Redirect::route('login')->with('error', 'Tài khoản này đã bị khóa. Liên hệ Admin nếu cần mở lại.');
+                return Redirect::route('login')->withInput($request->only('account_username', 'remember'))->with('error', 'Tài khoản này đã bị khóa. Liên hệ Admin nếu cần mở lại.');
             }
+            self::rememberChoice($request, (string) $data['account_username'], $remember);
             // Bị chuyển tới đăng nhập từ trang cần đăng nhập (vd trang Cho phép kết nối Claude /oauth/authorize): quay lại đúng trang đó
             return redirect()->intended(route('admin.home'));
         }else{
-            return Redirect::route('login')->with('error','Tài khoản hoặc mật khẩu không đúng');
+            return Redirect::route('login')->withInput($request->only('account_username', 'remember'))->with('error','Email hoặc mật khẩu không đúng.');
         }
-   }
+    }
+
+    /**
+     * Ghi nhớ đăng nhập: tick = Laravel giữ đăng nhập bằng cookie "remember" (tới khi bấm Đăng xuất) và điền sẵn email lần sau;
+     * bỏ tick = chỉ đăng nhập trong phiên này, xóa email đã nhớ. Dùng chung cho trang lịch / KTV (ScheduleController).
+     */
+    public static function rememberChoice(Request $request, string $email, bool $remember): void
+    {
+        $year = 60 * 24 * 365;
+        \Illuminate\Support\Facades\Cookie::queue('login_remember', $remember ? '1' : '0', $year);
+        if ($remember) {
+            \Illuminate\Support\Facades\Cookie::queue('login_email', $email, $year);
+        } else {
+            \Illuminate\Support\Facades\Cookie::queue(\Illuminate\Support\Facades\Cookie::forget('login_email'));
+        }
+    }
 }
