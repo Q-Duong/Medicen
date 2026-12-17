@@ -21,6 +21,23 @@
             <li>
                 <div class="bmucDg"></div>
             </li>
+            @if ($me && \App\Services\Security\BookLock::enabled() && \App\Http\Middleware\PageAccess::allows($me, config('book_lock.groups', [])))
+                {{-- Ổ khóa sổ nội bộ: cam = đang mở (bấm để khóa ngay), xám = đang khóa (bấm để mở). JS: assets/js/support/book-lock.js --}}
+                @php $blOpen = \App\Services\Security\BookLock::unlocked(request()); @endphp
+                <li class="app-booklock" id="app-booklock" data-lock-url="{{ route('books.lock') }}" data-unlock-url="{{ route('books.unlock') }}">
+                    <a href="javascript:;" class="app-bell__btn app-booklock__btn {{ $blOpen ? 'is-open' : '' }}" role="button"
+                        title="{{ $blOpen ? 'Sổ nội bộ đang mở — bấm để khóa ngay' : 'Sổ nội bộ đang khóa — bấm để mở' }}"
+                        aria-label="{{ $blOpen ? 'Khóa sổ nội bộ' : 'Mở khóa sổ nội bộ' }}">
+                        <i class="fas {{ $blOpen ? 'fa-lock-open' : 'fa-lock' }}"></i>
+                    </a>
+                </li>
+                <style>
+                    .app-booklock { margin-right: 10px; }
+                    .app-booklock__btn > i { font-size: 15px; }
+                    .app-header .top-nav ul.top-menu > li.app-booklock > a.app-booklock__btn.is-open { border-color: #c96442; color: #c96442; background: #fbefe9; }
+                    .app-header .top-nav ul.top-menu > li.app-booklock > a.app-booklock__btn.is-open:hover { background: #c96442; color: #fff; }
+                </style>
+            @endif
             @if ($me)
                 {{-- Chuông: việc cần làm theo bộ phận (assets/js/tool/org-shell.js gọi notifications.todo) --}}
                 <li class="dropdown app-bell" id="app-bell" data-url="{{ route('notifications.todo') }}">

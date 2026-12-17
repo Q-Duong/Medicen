@@ -53,6 +53,10 @@ class BookLockController extends Controller
     public function lock(Request $request)
     {
         BookLock::lock($request);
+        \App\Models\ActivityLog::record('bao_mat', 'sua', 'Khóa sổ nội bộ bằng tay');
+        if ($request->expectsJson()) {
+            return response()->json(BookLock::status($request));
+        }
 
         return redirect()->route('admin.home')->with('success', 'Đã khóa sổ nội bộ.');
     }

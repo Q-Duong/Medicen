@@ -144,14 +144,60 @@
         return !!(p && !p.hidden);
     }
 
+    // Ổ khóa trên thanh trên cùng (chỉ tài khoản xem được sổ)
+    function lockBtn() { return document.querySelector('#app-booklock .app-booklock__btn'); }
+
+    function paintLock(st) {
+        var b = lockBtn();
+        if (!b || !st) return;
+        var open = !st.locked;
+        b.classList.toggle('is-open', open);
+        var i = b.querySelector('i');
+        if (i) i.className = 'fas ' + (open ? 'fa-lock-open' : 'fa-lock');
+        var mins = Math.max(1, Math.ceil((st.remaining || 0) / 60));
+        b.title = open ? 'Sổ nội bộ đang mở, tự khóa sau khoảng ' + mins + ' phút không thao tác — bấm để khóa ngay' : 'Sổ nội bộ đang khóa — bấm để mở';
+        b.setAttribute('aria-label', open ? 'Khóa sổ nội bộ' : 'Mở khóa sổ nội bộ');
+    }
+
+    function csrf() {
+        var m = document.querySelector('meta[name="csrf-token"]');
+        return m ? m.getAttribute('content') : '';
+    }
+
+    function clickLock(e) {
+        var b = e.target.closest && e.target.closest('#app-booklock .app-booklock__btn');
+        if (!b) return;
+        e.preventDefault();
+        var li = document.getElementById('app-booklock');
+        if (!b.classList.contains('is-open')) {
+            location.href = unlockUrl(li.getAttribute('data-unlock-url'));
+            return;
+        }
+        origFetch.call(window, li.getAttribute('data-lock-url'), {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf() }
+        }).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) {
+            if (!st) return;
+            clearTimeout(timer);
+            paintLock(st);
+            // Đang đứng trên trang sổ thì rời đi luôn, không để số liệu nằm trên màn hình
+            if (GUARDED_PAGE) location.href = unlockUrl(st.unlock_url);
+        }).catch(function () {});
+    }
+
     function check(why) {
         if (!STATUS_URL || !origFetch || shown) return;
         origFetch.call(window, STATUS_URL, { credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
             .then(function (r) { return r.ok ? r.json() : null; })
             .then(function (st) {
                 if (!st || !st.enabled) return;
+                paintLock(st);
                 var assistantGuarded = widgetOpen() && (st.assistants || []).indexOf(widgetDept()) >= 0;
-                if (!GUARDED_PAGE && !assistantGuarded) return;
+                if (!GUARDED_PAGE && !assistantGuarded) {
+                    // Không ở trang sổ: chỉ cập nhật ổ khóa đúng lúc hết giờ
+                    if (lockBtn() && !st.locked) { clearTimeout(timer); timer = setTimeout(function () { check('timer'); }, (st.remaining + 3) * 1000); }
+                    return;
+                }
                 if (st.locked) {
                     show({ early: true, assistant: assistantGuarded || /\/assistant\//.test(location.pathname), unlock_url: st.unlock_url });
                 } else if (GUARDED_PAGE || assistantGuarded) {
@@ -164,7 +210,8 @@
 
     document.addEventListener('DOMContentLoaded', function () {
         if (!STATUS_URL) return;
-        if (GUARDED_PAGE) check('load');
+        if (GUARDED_PAGE || lockBtn()) check('load');
+        document.addEventListener('click', clickLock);
         // Mở khung chat nổi / đổi trợ lý → kiểm tra ngay
         document.addEventListener('click', function (e) {
             if (e.target.closest && e.target.closest('#aw [data-aw-toggle]')) setTimeout(function () { check('widget'); }, 50);
