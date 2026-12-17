@@ -29,6 +29,7 @@ return [
 
     // Trang (khu vực) theo tiền tố tên route — tên trang hiện trên nhật ký
     'areas' => [
+        'books.' => ['bao_mat', 'Khóa sổ nội bộ'],
         'order.' => ['don_hang', 'Đơn hàng'],
         'excel-uploads.' => ['don_hang', 'Đơn hàng'],
         'file.' => ['don_hang', 'Đơn hàng'],

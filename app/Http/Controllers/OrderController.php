@@ -969,11 +969,22 @@ class OrderController extends Controller
 		// return Excel::download(new ExcelExport($customer_id), $user->customer_name.'.xlsx');
 
 		// return Excel::download(new ExcelExport($date), $date.'.xlsx');
+		// Bộ phận Kết quả (không có quyền công nợ Kế toán / Sales): chỉ xuất cột không có tiền, bộ lọc chỉ theo các cột đó
+		$user = $request->user();
+		$resultOnly = !\App\Http\Middleware\PageAccess::allows($user, ['debt_accountant', 'debt_sales']);
+		if ($resultOnly) {
+			$filters = AccountantController::resultParams($filters) + ['only_scheduled' => 1];
+
+			return Excel::download(new ExcelExport($filters, true), 'Cong-no-ket-qua.xlsx');
+		}
+
 		return Excel::download(new ExcelExport($filters), 'Accountant.xlsx');
 	}
 
 	public function exportMisa(Request $request)
 	{
+		// File MISA có tiền / hóa đơn: bộ phận Kết quả không được xuất
+		abort_unless(\App\Http\Middleware\PageAccess::allows($request->user(), ['debt_accountant', 'debt_sales']), 403, 'Tài khoản của bạn không có quyền xuất file MISA.');
 		$filters = $request->all();
 
 		return Excel::download(new MisaExport($filters), 'Misa.xlsx');

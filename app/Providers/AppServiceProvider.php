@@ -38,6 +38,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Khóa sổ nội bộ: đăng nhập / đăng xuất (mọi đường) thì khóa sổ lại, phải nhập lại mã điện thoại
+        \Illuminate\Support\Facades\Event::listen([\Illuminate\Auth\Events\Login::class, \Illuminate\Auth\Events\Logout::class],
+            fn () => request()->hasSession() ? \App\Services\Security\BookLock::lock(request()) : null);
+
         // Theo dõi thay đổi các model chính cho nhật ký hoạt động (App\Services\Activity\TrackedModels)
         foreach (array_keys(\App\Services\Activity\TrackedModels::config()) as $model) {
             $model::observe(\App\Services\Activity\ModelChangeObserver::class);

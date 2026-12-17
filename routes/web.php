@@ -154,6 +154,10 @@ Route::prefix('admin')->middleware(['auth'])->group(function () {
     Route::get('/dashboard', [AdminController::class, 'index'])->name('dashboard.index')->middleware('access:dashboard');
     Route::get('chat', [AdminController::class, 'chat'])->name('dashboard.chat');
     // Tổng quan điều hành cho giám đốc (App\Services\Finance\DirectorOverview)
+    // Khóa sổ nội bộ: mở bằng mã 6 số trên điện thoại (App\Services\Security\BookLock)
+    Route::get('mo-khoa-so', [\App\Http\Controllers\BookLockController::class, 'show'])->name('books.unlock');
+    Route::post('mo-khoa-so', [\App\Http\Controllers\BookLockController::class, 'submit'])->name('books.unlock.submit')->middleware('throttle:20,1');
+    Route::post('khoa-so', [\App\Http\Controllers\BookLockController::class, 'lock'])->name('books.lock');
     Route::get('tong-quan-dieu-hanh', [\App\Http\Controllers\DirectorController::class, 'index'])->name('director.index')->middleware('access:director');
     //Chuông thông báo: việc cần làm của tài khoản
     Route::get('notifications/todo', [\App\Http\Controllers\NotificationController::class, 'todo'])->name('notifications.todo');

@@ -31,6 +31,7 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'totp_secret',
     ];
 
     /**
@@ -42,6 +43,8 @@ class User extends Authenticatable
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
         'locked_at' => 'datetime',
+        'totp_secret' => 'encrypted', // khóa mã điện thoại (khóa sổ nội bộ), mã hóa bằng APP_KEY
+        'totp_enabled_at' => 'datetime',
     ];
 
     /** Tài khoản đã khóa (người đã nghỉ): không đăng nhập được, dữ liệu cũ giữ nguyên */

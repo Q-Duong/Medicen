@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Services\Claude\AssistantAccess;
+use App\Services\Security\BookLock;
 use Closure;
 use Illuminate\Http\Request;
 
@@ -20,6 +21,11 @@ class AssistantAccessMiddleware
             }
 
             return redirect()->route('403');
+        }
+
+        // Trợ lý đọc được sổ (Kế toán): phải mở khóa sổ nội bộ bằng mã điện thoại
+        if (BookLock::guardsAssistant($assistant) && ($locked = BookLock::gate($request))) {
+            return $locked;
         }
 
         return $next($request);

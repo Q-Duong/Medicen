@@ -1,13 +1,7 @@
 @foreach ($accountantData as $key => $accountant)
     @php
+        // Bộ phận Kết quả không xem tình trạng thanh toán: không tô màu nợ quá hạn
         $class = '';
-        if ($accountant->accountant_status == 0) {
-            if ($accountant->ord_start_day && now()->diffInDays($accountant->ord_start_day) >= 60) {
-                $class = 'debt-overrated';
-            } elseif ($accountant->ord_start_day && now()->diffInDays($accountant->ord_start_day) >= 45) {
-                $class = 'debt-warning';
-            }
-        }
         $isLocked = $accountant->status_id == 3;
     @endphp
     <tr class="{{ $class }} {{ $accountant->status_id == 3 ? 'row-locked' : '' }}"
@@ -29,30 +23,16 @@
             {{ $accountant->unit_name }}</td>
         <td title="{{ capitalizeWordsExceptAbbreviations($accountant->ord_cty_name) }}" class="sticky-col eighth-col">
             {{ capitalizeWordsExceptAbbreviations($accountant->ord_cty_name) }}</td>
-
-        <td>
-            <input type="text" name="accountant_deadline"
-                class="textbox-accountant  width-accountant-min accountant_deadline input-accountant"
-                value="{{ $accountant->accountant_deadline }}" disabled>
+        {{-- Nhóm đơn đi chung (cùng chuyến xe) --}}
+        <td class="acc-group-cell">
+            @if ($accountant->order_group)
+                <span class="acc-group-tag" title="Nhóm đơn đi chung (cùng chuyến xe)">{{ $accountant->order_group }}</span>
+            @endif
         </td>
 
-        <td>
-            <input type="text" name="accountant_number"
-                class="textbox-accountant width-accountant-min accountant_number input-accountant"
-                value="{{ $accountant->accountant_number }}" disabled>
-        </td>
 
-        <td>
-            <input type="text" inputmode="numeric" placeholder="dd/mm/yyyy" maxlength="10" name="accountant_date"
-                class="textbox-accountant  width-accountant-day accountant_date input-accountant acc-date"
-                value="{{ smartFormatDate($accountant->accountant_date) }}" disabled>
-        </td>
 
-        <td>
-            <input type="text" name="order_vat"
-                class="textbox-accountant width-accountant-price order_vat input-accountant"
-                value="{{ $accountant->order_vat }}" disabled>
-        </td>
+
 
         <td>
             <input type="text" name="order_quantity"
@@ -60,92 +40,21 @@
                 value="{{ formatCurrency($accountant->order_quantity) }}" disabled>
         </td>
 
-        <td>
-            <input type="text" name="order_cost"
-                class="textbox-accountant  width-accountant-price order_cost calc-cost calc-inputs"
-                value="{{ formatCurrency($accountant->order_cost) }}" disabled>
-        </td>
 
-        <td>
-            <input type="text" name="order_price"
-                class="textbox-accountant width-accountant-price order_price calc-price calc-inputs"
-                value="{{ formatCurrency($accountant->order_price) }}" disabled>
-        </td>
 
-        <td>
-            <select
-                class="selectbox-accountant select-update accountant_status {{ $accountant->accountant_status == 0 ? 'acc-status-unpaid' : 'acc-status-paid' }}"
-                name="accountant_status" disabled>
-                <option value="0" {{ $accountant->accountant_status == 0 ? 'selected' : '' }}>Chưa thanh toán
-                </option>
-                <option value="1" {{ $accountant->accountant_status == 1 ? 'selected' : '' }}>Đã
-                    thanh toán</option>
-            </select>
-        </td>
 
-        <td>
-            <input type="text" name="accountant_day_payment"
-                class="textbox-accountant width-accountant-day accountant_day_payment input-accountant"
-                value="{{ smartFormatDate($accountant->accountant_day_payment) }}" disabled>
-        </td>
 
-        <td>
-            <select class="selectbox-accountant select-update accountant_method" name="accountant_method" disabled>
-                <option value="" {{ $accountant->accountant_method == null ? 'selected' : '' }}>
-                </option>
-                <option value="HDB" {{ $accountant->accountant_method == 'HDB' ? 'selected' : '' }}>HDB</option>
-                <option value="AGRI" {{ $accountant->accountant_method == 'AGRI' ? 'selected' : '' }}>AGRI
-                </option>
-                <option value="VCB" {{ $accountant->accountant_method == 'VCB' ? 'selected' : '' }}>VCB</option>
-                <option value="TM" {{ $accountant->accountant_method == 'TM' ? 'selected' : '' }}>TM</option>
-            </select>
-        </td>
 
-        <td>
-            <input type="text" name="accountant_amount_paid"
-                class="textbox-accountant  width-accountant-price accountant_amount_paid calc-paid calc-inputs"
-                value="{{ formatCurrency($accountant->accountant_amount_paid) }}" disabled>
-        </td>
 
-        <td>
-            <input type="text" name="accountant_owe"
-                class="textbox-accountant  width-accountant-price accountant_owe calc-inputs"
-                value="{{ formatCurrency($accountant->accountant_owe) }}" disabled>
-        </td>
 
-        <td>
-            <input type="text" name="order_percent_discount"
-                class="textbox-accountant  width-accountant-price order_percent_discount input-accountant"
-                value="{{ $accountant->order_percent_discount }}" disabled>
-        </td>
 
-        <td>
-            <input type="text" name="order_discount"
-                class="textbox-accountant  width-accountant-price order_discount calc-inputs"
-                value="{{ formatCurrency($accountant->order_discount) }}" disabled>
-        </td>
 
-        <td>
-            <input type="text" inputmode="numeric" placeholder="dd/mm/yyyy" maxlength="10" name="accountant_discount_day"
-                class="textbox-accountant  width-accountant-day accountant_discount_day input-accountant acc-date"
-                value="{{ smartFormatDate($accountant->accountant_discount_day) }}" disabled>
-        </td>
 
-        <td>
-            <input type="text" name="order_profit"
-                class="textbox-accountant  width-accountant-price order_profit calc-inputs"
-                value="{{ formatCurrency($accountant->order_profit) }}" disabled>
-        </td>
 
         <td>
             {{ $accountant->accountant_doctor_read }}
         </td>
 
-        <td>
-            <input type="text" inputmode="numeric" placeholder="dd/mm/yyyy" maxlength="10" name="accountant_doctor_date_payment"
-                class="textbox-accountant  width-accountant-day accountant_doctor_date_payment input-accountant acc-date"
-                value="{{ smartFormatDate($accountant->accountant_doctor_date_payment) }}" disabled>
-        </td>
 
         <td>
             {{ $accountant->ord_form == 'PhimLon' ? 'IN35X43' : $accountant->ord_form }}

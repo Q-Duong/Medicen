@@ -41,17 +41,9 @@
         </div>
         <div class="alert alert-success" style="display:none"></div>
 
-        {{-- Tổng theo bộ lọc đang dùng (accountant.js điền số vào các id total-*) --}}
+        {{-- Tổng theo bộ lọc đang dùng (accountant.js điền số vào các id total-*).
+             Bộ phận Kết quả không xem tiền / chiết khấu / thanh toán / ngày trả bác sĩ: máy chủ không gửi các cột này. --}}
         <div class="acc-stats">
-            <section class="acc-card acc-card--money">
-                <h2 class="acc-card__title">Doanh thu</h2>
-                <dl class="acc-card__grid">
-                    <div class="acc-stat"><dt>Tổng tiền</dt><dd id="total-price"></dd></div>
-                    <div class="acc-stat acc-stat--ok"><dt>Đã thanh toán</dt><dd id="total-amount-paid"></dd></div>
-                    <div class="acc-stat acc-stat--bad"><dt>Còn nợ</dt><dd id="total-owe"></dd></div>
-                    <div class="acc-stat"><dt>Chiết khấu</dt><dd id="total-discount"></dd></div>
-                </dl>
-            </section>
             <section class="acc-card">
                 <h2 class="acc-card__title">Số lượng</h2>
                 <dl class="acc-card__grid">
@@ -98,59 +90,14 @@
                             <th class="sticky-col eighth-col">
                                 <x-excel-filter field="ord_cty_name" label="Công ty" />
                             </th>
-                            <th>
-                                <x-excel-filter field="accountant_deadline" label="THCN" />
-                            </th>
-                            <th>
-                                <x-excel-filter field="accountant_number" label="Số HĐ" />
-                            </th>
-                            <th>
-                                <x-excel-filter field="accountant_date" label="Ngày HĐ" />
-                            </th>
-                            <th>
-                                <x-excel-filter field="order_vat" label="VAT" />
+                            <th class="acc-group-cell">
+                                <x-excel-filter field="order_group" label="Nhóm" />
                             </th>
                             <th>
                                 <x-excel-filter field="order_quantity" label="Số lượng" />
                             </th>
                             <th>
-                                <x-excel-filter field="order_cost" label="Đơn giá" />
-                            </th>
-                            <th>
-                                <x-excel-filter field="order_price" label="Thành tiền" />
-                            </th>
-                            <th>
-                                <x-excel-filter field="accountant_status" label="Trạng thái thanh toán" />
-                            </th>
-                            <th>
-                                <x-excel-filter field="accountant_day_payment" label="Ngày TT" />
-                            </th>
-                            <th>
-                                <x-excel-filter field="accountant_method" label="Hình thức" />
-                            </th>
-                            <th>
-                                <x-excel-filter field="accountant_amount_paid" label="Số tiền đã thanh toán" />
-                            </th>
-                            <th>
-                                <x-excel-filter field="accountant_owe" label="Còn nợ" />
-                            </th>
-                            <th>
-                                <x-excel-filter field="order_percent_discount" label="% CK" />
-                            </th>
-                            <th>
-                                <x-excel-filter field="order_discount" label="Thành tiền CK" />
-                            </th>
-                            <th>
-                                <x-excel-filter field="accountant_discount_day" label="Ngày trích CK" />
-                            </th>
-                            <th>
-                                <x-excel-filter field="order_profit" label="Lợi nhuận" />
-                            </th>
-                            <th>
                                 <x-excel-filter field="accountant_doctor_read" label="BS Đọc" />
-                            </th>
-                            <th>
-                                <x-excel-filter field="accountant_doctor_date_payment" label="NTT" />
                             </th>
                             <th>
                                 <x-excel-filter field="ord_form" label="HT in Phim" />

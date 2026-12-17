@@ -24,6 +24,7 @@ return [
         // Phân tích tài chính, Công nợ kế toán, Công nợ CT, Sổ VCB chú Lộc, Dữ liệu kế toán
         'finance.index', 'finance.profit.pdf', // + tải PDF Lời lỗ theo khách
         'director.index', // Tổng quan điều hành
+        'books.*', // Mở / khóa sổ nội bộ bằng mã điện thoại
         'finance.notes.*', // Ghi nhớ CFO: giám đốc được thêm / sửa / xóa
         'news_admin.*', // Tin tức website: giám đốc được viết / đăng / sửa / xóa bài
         'sales_logs.*', // Nhật ký trao đổi khách: giám đốc xem / ghi / tóm tắt ngày

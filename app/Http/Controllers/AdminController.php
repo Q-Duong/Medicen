@@ -66,8 +66,11 @@ class AdminController extends Controller
         }
     }
 
-    public function logout(){
+    public function logout(Request $request){
         Auth::logout();
+        // Xóa hẳn phiên cũ (kể cả trạng thái mở khóa sổ nội bộ), cấp lại mã CSRF
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
         return Redirect::to('login');
     }
 

@@ -17,13 +17,22 @@ class ExcelExport implements WithHeadings, FromQuery, WithMapping, ShouldAutoSiz
 {
     protected $filters;
 
-    public function __construct($filters)
+    /** true = bản cho bộ phận Kết quả: không có tiền, hóa đơn, thanh toán, chiết khấu, lợi nhuận, ngày trả bác sĩ */
+    protected bool $resultOnly;
+
+    public function __construct($filters, bool $resultOnly = false)
     {
         $this->filters = $filters;
+        $this->resultOnly = $resultOnly;
     }
 
     public function headings(): array
     {
+        if ($this->resultOnly) {
+            return ['Mã đơn hàng', 'Tháng', 'Ngày chụp', 'Loại', 'Xe', 'Km', 'Đơn vị', 'Tên Cty', 'Nhóm', 'Số lượng', 'BS đọc kq', 'HT in Phim',
+                '35x43', 'Polime', '8x10', '10x12', 'Ghi chú', 'Ghi chú Sales', 'Trạng thái đơn hàng'];
+        }
+
         return [
             'Mã đơn hàng',
             'Tháng',
@@ -69,6 +78,12 @@ class ExcelExport implements WithHeadings, FromQuery, WithMapping, ShouldAutoSiz
     public function query()
     {
         $query = Accountant::getAccountantByFilter($this->filters);
+        if ($this->resultOnly) {
+            return $query->select('accountants.id', 'accountants.order_id', 'accountants.accountant_month', 'accountant_distance',
+                'accountant_doctor_read', 'accountant_35X43', 'accountant_polime', 'accountant_8X10', 'accountant_10X12', 'accountant_note',
+                'order_groups.code as order_group', 'ord_type', 'ord_start_day', 'ord_form', 'ord_note', 'ord_cty_name', 'order_quantity', 'orders.status_id', 'car_name', 'unit_name',
+                'unit_abbreviation')->orderBy('ord_start_day', 'ASC');
+        }
 
         return $query->select(
             'accountants.id',
@@ -119,6 +134,30 @@ class ExcelExport implements WithHeadings, FromQuery, WithMapping, ShouldAutoSiz
 
     public function map($accountant): array
     {
+        if ($this->resultOnly) {
+            return [
+                $accountant->order_id,
+                $accountant->accountant_month,
+                $accountant->ord_start_day != null ? date('d/m/Y', strtotime($accountant->ord_start_day)) : '',
+                $accountant->ord_type == 1 ? "X-Quang" : "Siêu Âm",
+                carRenameFunction($accountant->car_name),
+                $accountant->accountant_distance,
+                $accountant->unit_abbreviation,
+                capitalizeWordsExceptAbbreviations($accountant->ord_cty_name),
+                $accountant->order_group,
+                $accountant->order_quantity,
+                $accountant->accountant_doctor_read,
+                $accountant->ord_form == 'PhimLon' ? 'IN35X43' : $accountant->ord_form,
+                $accountant->accountant_35X43,
+                $accountant->accountant_polime,
+                $accountant->accountant_8X10,
+                $accountant->accountant_10X12,
+                $accountant->accountant_note,
+                $accountant->ord_note,
+                statusRenameFunction($accountant->status_id),
+            ];
+        }
+
         return [
             $accountant->order_id,
             $accountant->accountant_month,

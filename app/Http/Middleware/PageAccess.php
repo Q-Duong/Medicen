@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\User;
 use App\Services\Claude\AssistantAccess;
+use App\Services\Security\BookLock;
 use Closure;
 use Illuminate\Http\Request;
 
@@ -17,6 +18,11 @@ class PageAccess
     public function handle(Request $request, Closure $next, string ...$groups)
     {
         if (self::allows($request->user(), $groups)) {
+            // Sổ nội bộ: phải mở khóa bằng mã điện thoại (config/book_lock.php)
+            if (BookLock::guardsGroups($groups) && ($locked = BookLock::gate($request))) {
+                return $locked;
+            }
+
             return $next($request);
         }
 

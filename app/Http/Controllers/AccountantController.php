@@ -180,6 +180,15 @@ class AccountantController extends Controller
 
 		// 2. Lấy toàn bộ tham số gửi lên (bao gồm year, type và các filter khác)
 		$params = $request->all();
+
+		// Trang Công nợ Kết quả: chỉ lấy giá trị lọc của các cột được xem, không lọc dò theo tiền / thanh toán
+		if ($request->routeIs('accountant_result.*')) {
+			if (!in_array($currentField, self::RESULT_FIELDS, true)) {
+				return response()->json([]);
+			}
+			$params = self::resultParams($params);
+			$params['only_scheduled'] = 1;
+		}
 		// 3. LOGIC EXCEL: "SELF-EXCLUSION"
 		// Khi đang lấy danh sách options cho cột "car_name", ta KHÔNG ĐƯỢC lọc theo "car_name"
 		// Nếu lọc theo chính nó, danh sách trả về sẽ chỉ còn lại đúng cái đang chọn, user không chọn cái khác được.
@@ -1126,6 +1135,22 @@ class AccountantController extends Controller
 		return view('pages.admin.accountant.result.index');
 	}
 
+	/**
+	 * Cột bộ phận Kết quả được xem / lọc / xuất Excel trên trang Công nợ Kết quả. Không có tiền, VAT, hóa đơn,
+	 * thanh toán, chiết khấu, lợi nhuận, ngày trả bác sĩ.
+	 */
+	public const RESULT_FIELDS = ['order_id', 'accountant_month', 'ord_start_day', 'car_name', 'accountant_distance', 'unit_name',
+		'ord_cty_name', 'order_quantity', 'accountant_doctor_read', 'ord_form', 'accountant_35X43', 'accountant_polime',
+		'accountant_8X10', 'accountant_10X12', 'accountant_note', 'ord_note', 'order_group', 'status_id'];
+
+	/** Bỏ các bộ lọc cột ngoài RESULT_FIELDS (không cho lọc dò theo tiền / thanh toán) */
+	public static function resultParams(array $params): array
+	{
+		$keep = array_merge(self::RESULT_FIELDS, ['year', 'type', 'field', 'current_count', 'cursor', 'search', 'keyword']);
+
+		return array_intersect_key($params, array_flip($keep));
+	}
+
 	public function getAccountantResult(Request $request)
 	{
 		$year = $request->input('year', session('year', Carbon::now()->year));
@@ -1133,7 +1158,7 @@ class AccountantController extends Controller
 
 		session(['year' => $year, 'type' => $type]);
 
-		$params = array_merge($request->all(), [
+		$params = array_merge(self::resultParams($request->all()), [
 			'year' => $year,
 			'type' => $type
 		]);
@@ -1145,11 +1170,7 @@ class AccountantController extends Controller
 		$totals = $baseQuery->clone()
 			->selectRaw('
 			COUNT(*) as total_rows,
-			SUM(orders.order_price) as total_price,
-			SUM(accountants.accountant_owe) as total_owe,
-			SUM(accountants.accountant_amount_paid) as total_amount_paid,
 			SUM(orders.order_quantity) as total_quantity,
-			SUM(orders.order_discount) as total_discount,
 			SUM(accountants.accountant_35X43) as total_35,
 			SUM(accountants.accountant_polime) as total_polime,
 			SUM(accountants.accountant_8X10) as total_8,
@@ -1166,36 +1187,20 @@ class AccountantController extends Controller
 				'accountants.order_id',
 				'accountants.accountant_month',
 				'accountant_distance',
-				'accountant_deadline',
-				'accountant_number',
-				'accountant_date',
-				'accountant_payment',
-				'accountant_day_payment',
-				'accountant_method',
-				'accountant_amount_paid',
-				'accountant_owe',
-				'accountant_discount_day',
 				'accountant_doctor_read',
-				'accountant_doctor_date_payment',
 				'accountant_35X43',
 				'accountant_polime',
 				'accountant_8X10',
 				'accountant_10X12',
 				'accountant_film_bag',
 				'accountant_note',
-				'accountant_status',
+				'order_groups.code as order_group',
 				'ord_type',
 				'ord_start_day',
 				'ord_form',
 				'ord_note',
 				'ord_cty_name',
-				'order_vat',
 				'order_quantity',
-				'order_cost',
-				'order_price',
-				'order_percent_discount',
-				'order_discount',
-				'order_profit',
 				'orders.status_id',
 				'car_name',
 				'unit_name'
@@ -1211,16 +1216,13 @@ class AccountantController extends Controller
 
 		if ($totals) {
 			$response['totals'] = [
-				'totalPrice'      => $totals->total_price ?? 0,
-				'totalOwe'        => $totals->total_owe ?? 0,
-				'totalAmountPaid' => $totals->total_amount_paid ?? 0,
-				'totalQuantity'   => $totals->total_quantity ?? 0,
-				'totalDiscount'   => $totals->total_discount ?? 0,
-				'total35'         => $totals->total_35 ?? 0,
-				'totalPolime'     => $totals->total_polime ?? 0,
-				'total8'          => $totals->total_8 ?? 0,
-				'total10'         => $totals->total_10 ?? 0,
-				'totalPack'       => $totals->total_pack ?? 0,
+				'totalRows'     => $totals->total_rows ?? 0,
+				'totalQuantity' => $totals->total_quantity ?? 0,
+				'total35'       => $totals->total_35 ?? 0,
+				'totalPolime'   => $totals->total_polime ?? 0,
+				'total8'        => $totals->total_8 ?? 0,
+				'total10'       => $totals->total_10 ?? 0,
+				'totalPack'     => $totals->total_pack ?? 0,
 			];
 		}
 		return response()->json($response);
