@@ -83,6 +83,10 @@
                     <p class="copyright-text mb-0">
                         @lang('master_pages.footer.businessLicense')
                     </p>
+                    <p class="copyright-text mb-0">
+                        @lang('master_pages.footer.memberLabel')
+                        <a href="https://aihealthcare.com.vn" target="_blank" rel="noopener" class="site-footer-link">@lang('master_pages.footer.memberCompany')</a>
+                    </p>
                 </div>
             </div>
         </div>
