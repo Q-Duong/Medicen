@@ -75,8 +75,10 @@
                                 <td data-label="Email nhận mã">
                                     @if ($a->book_lock_email)
                                         {{ $a->book_lock_email }}
-                                        <div class="sf-note">@if ($a->book_lock_email_verified_at)<i class="fas fa-check-circle" style="color:#137333"></i> Đã xác nhận @else<i class="far fa-clock"></i> Chưa xác nhận @endif
-                                            @if ($a->book_lock_method === 'email') · đang dùng @endif</div>
+                                        @php($usesBook = \App\Http\Middleware\PageAccess::allows($a, (array) config('book_lock.groups')))
+                                        @php($byApp = $a->book_lock_method === 'app')
+                                        @php($st = !$usesBook ? ['fas fa-minus-circle', '', 'Không dùng sổ'] : ($a->book_lock_email_verified_at ? ['fas fa-check-circle', 'color:#137333', 'Đã xác nhận · ' . ($byApp ? 'đang dùng ứng dụng' : 'đang dùng email')] : ($byApp ? ['fas fa-mobile-alt', '', 'Đang dùng ứng dụng'] : ['far fa-clock', '', 'Chưa xác nhận'])))
+                                        <div class="sf-note"><i class="{{ $st[0] }}" style="{{ $st[1] }}"></i> {{ $st[2] }}</div>
                                     @else
                                         <span class="sf-muted">—</span>
                                     @endif
