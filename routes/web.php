@@ -158,6 +158,7 @@ Route::prefix('admin')->middleware(['auth'])->group(function () {
     Route::get('mo-khoa-so', [\App\Http\Controllers\BookLockController::class, 'show'])->name('books.unlock');
     Route::post('mo-khoa-so', [\App\Http\Controllers\BookLockController::class, 'submit'])->name('books.unlock.submit')->middleware('throttle:20,1');
     Route::post('khoa-so', [\App\Http\Controllers\BookLockController::class, 'lock'])->name('books.lock');
+    Route::get('khoa-so/trang-thai', [\App\Http\Controllers\BookLockController::class, 'status'])->name('books.status')->middleware('throttle:60,1');
     Route::get('tong-quan-dieu-hanh', [\App\Http\Controllers\DirectorController::class, 'index'])->name('director.index')->middleware('access:director');
     //Chuông thông báo: việc cần làm của tài khoản
     Route::get('notifications/todo', [\App\Http\Controllers\NotificationController::class, 'todo'])->name('notifications.todo');

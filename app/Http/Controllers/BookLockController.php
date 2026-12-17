@@ -12,6 +12,11 @@ class BookLockController extends Controller
     public function show(Request $request)
     {
         $user = $request->user();
+        // Nút "Mở khóa" trên hộp báo sổ đã khóa gửi kèm trang đang xem: mở xong quay lại đúng trang đó
+        $back = (string) $request->query('back', '');
+        if ($back !== '' && $this->sameSite($back)) {
+            $request->session()->put(BookLock::SESSION_INTENDED, $back);
+        }
         if (BookLock::unlocked($request)) {
             return redirect()->to($this->intended($request));
         }
@@ -39,6 +44,12 @@ class BookLockController extends Controller
         return redirect()->to($this->intended($request))->with('success', 'Đã mở khóa sổ nội bộ. Tự khóa lại sau ' . BookLock::idleMinutes() . ' phút không thao tác.');
     }
 
+    /** Trình duyệt hỏi sổ còn mở không (mở Trợ lý, quay lại tab, hết giờ) — không tính là thao tác */
+    public function status(Request $request)
+    {
+        return response()->json(BookLock::status($request))->header('Cache-Control', 'no-store');
+    }
+
     public function lock(Request $request)
     {
         BookLock::lock($request);
@@ -49,9 +60,15 @@ class BookLockController extends Controller
     private function intended(Request $request): string
     {
         $url = (string) $request->session()->pull(BookLock::SESSION_INTENDED, '');
-        $host = parse_url(url('/'), PHP_URL_HOST);
 
-        return $url !== '' && parse_url($url, PHP_URL_HOST) === $host && !str_contains($url, '/mo-khoa-so')
-            ? $url : route('finance.index');
+        return $url !== '' && $this->sameSite($url) ? $url : route('finance.index');
+    }
+
+    /** Chỉ quay lại trang trong chính web này (chống chuyển hướng ra ngoài) */
+    private function sameSite(string $url): bool
+    {
+        return parse_url($url, PHP_URL_HOST) === parse_url(url('/'), PHP_URL_HOST)
+            && in_array(parse_url($url, PHP_URL_SCHEME), ['http', 'https'], true)
+            && !str_contains($url, '/mo-khoa-so');
     }
 }

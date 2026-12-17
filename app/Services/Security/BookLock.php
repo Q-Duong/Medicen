@@ -67,6 +67,34 @@ class BookLock
         return redirect()->route('books.unlock');
     }
 
+    /** Trang hiện tại có phải sổ nội bộ không (để trình duyệt tự kiểm tra hết giờ, báo khóa ngay) */
+    public static function guardsRoute(?\Illuminate\Routing\Route $route): bool
+    {
+        if (!self::enabled() || !$route) {
+            return false;
+        }
+        if (str_starts_with((string) $route->getName(), 'assistant.') && self::guardsAssistant((string) $route->parameter('department'))) {
+            return true;
+        }
+        foreach ($route->gatherMiddleware() as $m) {
+            if (is_string($m) && str_starts_with($m, 'access:') && self::guardsGroups(explode(',', substr($m, 7)))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Trạng thái cho trình duyệt: đang mở hay khóa, còn bao nhiêu giây. Không gia hạn thời gian mở khóa. */
+    public static function status(Request $request): array
+    {
+        $open = self::unlocked($request);
+        $left = $open ? max(0, self::idleMinutes() * 60 - (now()->getTimestamp() - (int) $request->session()->get(self::SESSION_AT, 0))) : 0;
+
+        return ['enabled' => self::enabled(), 'locked' => self::enabled() && !$open, 'remaining' => $left,
+            'assistants' => config('book_lock.assistants', []), 'unlock_url' => route('books.unlock')];
+    }
+
     public static function enrolled(?User $user): bool
     {
         return $user && $user->totp_enabled_at && $user->totp_secret;

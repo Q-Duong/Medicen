@@ -81,6 +81,11 @@
         </div>
     </section>
 
+    {{-- Sổ nội bộ tự khóa: hiện hộp Mở khóa khi thao tác chạy ngầm bị chặn (423) --}}
+    @auth
+        <script src="{{ versionResource('assets/js/support/book-lock.js') }}" data-status-url="{{ route('books.status') }}"
+            data-guarded="{{ \App\Services\Security\BookLock::guardsRoute(request()->route()) ? 1 : 0 }}"></script>
+    @endauth
     <script src="{{ versionResource('backend/js/jquery2.0.3.min.js') }}"></script>
     <script src="{{ versionResource('backend/js/bootstrap.js') }}"></script>
     <!-- Ux Ui -->
